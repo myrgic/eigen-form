@@ -138,3 +138,21 @@ test("a turn that fails is a fault, with or without motion", () => {
   for (still of [false, true]) { frames.length = 0; const el = put({}, bad); tick(9); assert.deepEqual(el.log, ["fault"]); assert.match(el.innerHTML, /^<svg/); assert.doesNotThrow(() => el.set("a")); el.disconnectedCallback(); }
   still = false;
 });
+
+test("a param that was wrong can be put right, and a load can be called off", async () => {
+  const el = put({ src: "knot" }); el.param("p", 9999); loads.knot(formText("torus-knot")); await settle();
+  assert.deepEqual([el.form, el.log], [null, ["fault"]]);
+  el.param("p", 3); assert.deepEqual([el.form.id, el.machine.params.p], ["torus-knot", 3]);
+  el.setAttribute("src", "off"); el.removeAttribute("src"); loads.off(formText("koch")); await settle();
+  assert.equal(el.form.id, "torus-knot"); el.disconnectedCallback();
+});
+
+test("two forms that tell each other what they already know come to rest", () => {
+  const one = count({ in: { x: { type: "number", default: 0 } }, turn: { n: "x" }, out: { x: { value: "n" } } });
+  still = true;
+  try {
+    const a = put({}, one), b = put({}, one);
+    a.addEventListener("turn", (e) => b.set("x", e.detail.out.x)); b.addEventListener("turn", (e) => a.set("x", e.detail.out.x));
+    a.set("x", 5); assert.deepEqual([a.machine.state.n, b.machine.state.n], [5, 5]);
+  } finally { still = false; }
+});

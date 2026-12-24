@@ -66,6 +66,8 @@ const FORMS = [
   tiny({ with: [["l", ["map", "i", ["range", 2000], ["/", "i", 7]]]], turn: { n: ["map", "i", ["range", 2400], "l"] } }), tiny(draw({ mark: "path", points: ["map", "i", ["range", 99999], ["list", 1e299, -1e299]] })),
   tiny({ with: [["l", ["map", "i", ["range", 1000000], ["list"]]]], turn: { n: ["fold", "a", "i", ["range", 500000], 0, ["len", ["flat", "l"]]] } }),
   ...["constructor", "toString", "valueOf", "hasOwnProperty"].map((k) => tiny({ params: { [k]: num }, in: { isPrototypeOf: { type: "number", default: 2 } }, state: { n: 0, propertyIsEnumerable: k }, turn: { n: ["+", k, "isPrototypeOf", "propertyIsEnumerable"] } })),
+  tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 1], l: ["list"] }, turn: { l: ["map", "i", ["range", 2400000], "f"] } }), tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 1], l: ["list"] }, turn: { l: ["map", "i", ["range", 40], "f"] } }),
+  tiny(draw({ mark: "path", each: ["i", ["range", 1000000]], points: ["list"] })), tiny(draw({ mark: "text", at, text: ["str", "a\u0001\u001f\t\ufffe<"] })), tiny({ title: "\u0002", state: { n: ["let", "n", 1, "n"] } }), tiny({ in: { a: { type: "number" } }, turn: { n: ["let", "a", 1, "a"] } }),
   // There is no -0.
   tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 0] } }), tiny({ params: { p: { ...num, prereg: 0 } }, turn: { n: ["str", "x"] } }),
 ].map((f) => JSON.stringify(f)).concat([

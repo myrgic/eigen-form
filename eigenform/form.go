@@ -245,7 +245,7 @@ func Read(text []byte) (f *Form, err error) {
 	if src["apiVersion"] != "eigenform/v1" || src["kind"] != "Form" {
 		fail("shape", `a form says "apiVersion": "eigenform/v1", "kind": "Form"`)
 	}
-	whole := Canonical(src)
+	whole := written(src)
 	if len(whole) > Long {
 		fail("range", "a form takes at most %d bytes", Long)
 	}

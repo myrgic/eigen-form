@@ -10,7 +10,17 @@ func n2(v float64) string {
 	return numberText(r)
 }
 
-var xml = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
+var entities = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;")
+
+// xml is a text as XML can hold it: a control character has no way to be there.
+func xml(s string) string {
+	return entities.Replace(strings.Map(func(r rune) rune {
+		if r < 0x20 && r != '\t' && r != '\n' && r != '\r' || r == 0xfffe || r == 0xffff {
+			return 0xfffd
+		}
+		return r
+	}, s))
+}
 
 func colour(c string) string { return "var(--su-" + c + "," + Colours[c] + ")" }
 
@@ -54,6 +64,7 @@ func (m *Machine) SVG() (svg string, err error) {
 			each = need[[]any](d.list(m), "each")
 		}
 		for _, v := range each {
+			m.spend(10) // a mark that draws nothing still has to be kept
 			if d.list != nil {
 				m.slot[d.slot] = v
 			}
@@ -66,7 +77,7 @@ func (m *Machine) SVG() (svg string, err error) {
 	for _, p := range paint {
 		p()
 	}
-	head := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="` + n2(box[0]) + " " + n2(box[1]) + " " + n2(box[2]) + " " + n2(box[3]) + `" role="img" aria-label="` + xml.Replace(f.Title) + `">`
+	head := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="` + n2(box[0]) + " " + n2(box[1]) + " " + n2(box[2]) + " " + n2(box[3]) + `" role="img" aria-label="` + xml(f.Title) + `">`
 	return head + b.String() + "</svg>", nil
 }
 
@@ -158,7 +169,7 @@ func (d drawn) draw(m *Machine, box []float64, b *drawing) func() {
 			if !ok {
 				anchor = "middle"
 			}
-			b.write(`<text x="`, n2(x), `" y="`, n2(y), `" font-size="`, n2(size), `" text-anchor="`, anchor, `" `, look, ">", xml.Replace(text), "</text>")
+			b.write(`<text x="`, n2(x), `" y="`, n2(y), `" font-size="`, n2(size), `" text-anchor="`, anchor, `" `, look, ">", xml(text), "</text>")
 		case "field":
 			sx, sy := box[2]/float64(field.W), box[3]/float64(field.H)
 			var runs [levels + 1]strings.Builder

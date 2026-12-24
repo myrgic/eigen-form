@@ -49,7 +49,7 @@ func TestCases(t *testing.T) {
 			code = e.Code
 		}
 		if code != c.Error || (code == "" && (digest(v) != c.Value || work != c.Work)) {
-			t.Errorf("%v: got %v, work %d, error %q; want work %d, error %q", Canonical(c.E), v, work, code, c.Work, c.Error)
+			t.Errorf("%v: got %v, work %d, error %q; want work %d, error %q", fmt.Sprint(c.E), v, work, code, c.Work, c.Error)
 		}
 	}
 }

@@ -5,7 +5,8 @@
  *   <eigen-form src="forms/torus-knot.form.json" p="2" q="5"></eigen-form>
  *   <eigen-form><script type="application/json">{ "apiVersion": "eigenform/v1", "kind": "Form", ... }</script></eigen-form>
  *
- * Attributes: src, rate (turns a second), paused, and any param of the form by its name, unless HTML uses that name (style, title...).
+ * Attributes: src, rate (turns a second), paused, and any param of the form by its name, unless HTML uses that name (style, title...)
+ * or another param has it in other capitals.
  * From script: el.form = json; el.set("wake", true); el.param("p", 5); el.machine.
  * Events: "turn" (detail: { turns, out }) after each turn that is drawn, "settled", "cycle", "room" and "fault".
  *
@@ -19,28 +20,33 @@ import { read, start } from "./eigenform.js";
 /** These say something else about an element already, so a param with such a name is only set with param(). */
 const TAKEN = ["src", "rate", "paused", "style", "class", "id", "title", "lang", "dir", "hidden", "slot", "part", "role", "is", "tabindex"];
 /** A block unless the page says otherwise: :where() gives way to any rule of the page's own. */
-let block = null;
-const sheet = () => { if (!block) { block = new CSSStyleSheet(); block.replaceSync(":where(eigen-form:not([hidden])) { display: block; }"); } return block; };
+const sheets = new WeakMap(); // each document needs one of its own
+function dress(root) {
+  const doc = root?.ownerDocument || root;
+  if (!root?.adoptedStyleSheets || !doc.defaultView) return;
+  if (!sheets.has(doc)) { const s = new doc.defaultView.CSSStyleSheet(); s.replaceSync(":where(eigen-form:not([hidden])) { display: block; }"); sheets.set(doc, s); }
+  if (!root.adoptedStyleSheets.includes(sheets.get(doc))) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheets.get(doc)];
+}
 const Base = globalThis.HTMLElement || class {};
 export class EigenForm extends Base {
-  #form = null; #machine = null; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null;
+  #form = null; #machine = null; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null; #waiting = null;
 
   static observedAttributes = ["paused", "src"];
   attributeChangedCallback(name) {
-    if (name === "src") { this.#stale = this.hasAttribute("src"); if (this.#watch && this.#stale) this.#load(); }
+    if (name === "src") { this.#stale = this.hasAttribute("src"); this.#loading = null; if (this.#watch && this.#stale) this.#load(); }
     else if (this.hasAttribute("paused")) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#last = 0; } else this.#go();
   }
   connectedCallback() {
-    const root = this.getRootNode?.();
-    if (root?.adoptedStyleSheets && !root.adoptedStyleSheets.includes(sheet())) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet()];
+    dress(this.getRootNode?.());
     this.#watch = new IntersectionObserver((l) => { this.#seen = l.at(-1).isIntersecting; this.#go(); });
     this.#watch.observe(this);
     if (Object.hasOwn(this, "form")) { const early = this.form; delete this.form; this.#try(() => { this.form = early; }); } // set before this script was here
     if (this.#stale) this.#load();
     else if (this.#form) this.#go();
-    else if (!this.#inline() && globalThis.document?.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { if (!this.#form && !this.#loading) this.#inline(); }, { once: true });
+    else if (globalThis.document?.readyState !== "loading") this.#inline();
+    else document.addEventListener("DOMContentLoaded", () => { if (!this.#form && !this.#loading) this.#inline(); }, { once: true });
   }
-  #inline() { const s = this.querySelector('script[type="application/json"]'); if (s) this.#try(() => this.#begin(read(s.textContent), this.#params)); return !!s; }
+  #inline() { const s = this.querySelector('script[type="application/json"]'); if (s) this.#try(() => this.#begin(read(s.textContent), this.#params)); }
   disconnectedCallback() { this.#watch?.disconnect(); this.#watch = null; cancelAnimationFrame(this.#frame); this.#frame = 0; }
 
   get form() { return this.#form; }
@@ -50,7 +56,7 @@ export class EigenForm extends Base {
 
   async #load() {
     const src = this.getAttribute("src"), mine = this.#loading = {}; // whatever is asked for later wins, however slow this one is
-    this.#stale = false;
+    this.#stale = false; this.#waiting = null;
     try {
       const r = await fetch(src); if (!r.ok) throw new Error(`${src}: ${r.status}`);
       const text = await r.text(); if (this.#loading === mine) this.#begin(read(text), this.#form ? {} : this.#params);
@@ -58,6 +64,7 @@ export class EigenForm extends Base {
   }
   /** Sets a form up at turn 0, and only then lets go of the one before. Params come from here, then from the attributes. */
   #begin(form, given) {
+    if (!this.#form) this.#waiting = form; // if a param is wrong, the right one can still come
     const params = {};
     for (const [k, d] of Object.entries(form.params)) {
       const a = TAKEN.includes(k.toLowerCase()) ? null : this.getAttribute(k);
@@ -75,11 +82,11 @@ export class EigenForm extends Base {
   /** Starts again from turn 0. */
   restart() { if (this.#form) this.#begin(this.#form, this.#params); }
   /** Changes a param and starts again. Before the form is there, it is kept for it. */
-  param(name, value) { const given = { ...this.#params, [name]: value }; if (this.#form) this.#begin(this.#form, given); else this.#params = given; }
+  param(name, value) { const given = { ...this.#params, [name]: value }; const form = this.#form || this.#waiting; if (form) this.#begin(form, given); else this.#params = given; }
   /** Tells the form something: a number, true or false, or a pulse. Before the form is there, it is kept for it. */
   set(name, value = true) {
     if (!this.#machine) { this.#early[name] = value; return; }
-    this.#machine.set(name, value); if (this.#still()) this.#try(() => { this.#finish(); this.#draw(); }); this.#go();
+    this.#machine.set(name, value); if (this.#still() && this.#machine.news()) this.#try(() => { this.#finish(); this.#draw(); }); this.#go();
   }
 
   #still() { return !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches; }

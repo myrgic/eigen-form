@@ -26,7 +26,7 @@ A form is one JSON object. It holds no code, only expressions in the small langu
 | `out` | What it offers to others: `{ "type", "value" }` |
 | `view` | How it looks: a `box` and a list of `marks` |
 
-Names are up to 32 letters and digits, starting with a small letter. Params, ins, state, working names and bound names share one space, and none may be used twice. Keys that are not listed are refused, at every level, and so is `null`. The canonical text of a form takes 1 MiB at most.
+Names are up to 32 letters and digits, starting with a small letter. Params, ins, state and working names share one space, and none may be used twice. A name bound inside an expression may not be one that the expression can see already. Keys that are not listed are refused, at every level, and so is `null`. The canonical text of a form takes 1 MiB at most.
 
 ## Turns
 
@@ -57,9 +57,9 @@ A number, `true` or `false` is itself. A text is a name. Anything else is a list
 
 `map`, `fold`, `let` and `grid` give names to values; the name is seen only in the body.
 
-**Work.** Every expression costs 1 each time it is worked out. `range`, `set`, `flat`, `relax`, `deposit` and `total` also pay for the items they touch, `join` and `=` for the characters of a text (in UTF-16 units), and a drawing for each point, character and place in a field. A turn, a `same`, an `out` or a drawing may cost 5,000,000, and more is an error.
+**Work.** Every expression costs 1 each time it is worked out. `range`, `set`, `flat`, `relax`, `deposit` and `total` also pay for the items they touch, `join` and `=` for the characters of a text (in UTF-16 units), and a drawing 10 for each mark and 1 for each point, character and place in a field. A turn, a `same`, an `out` or a drawing may cost 5,000,000, and more is an error.
 
-**Weight.** Lists can share their parts, so a value that is cheap to make can be endless to write out. Before a value is hashed or offered, it is weighed, every part as often as it is seen: a number 8, a text 1 and its characters, a field 1 and its places, anything else 1. It may weigh 5,000,000 and nest 256 deep. A drawing may write 5,000,000 characters.
+**Weight.** Lists can share their parts, so a value that is cheap to make can be endless to write out. Before a value is hashed or offered, it is weighed, every part as often as it is seen: a number 8, a text 1 and its characters, a field 100 and its places, anything else 1. It may weigh 5,000,000 and nest 256 deep. A drawing may write 5,000,000 characters.
 
 **Depth.** An expression may nest 256 deep, counted on through the working names it uses.
 
@@ -79,7 +79,7 @@ Implementations agree to the last bit. Add, multiply, divide and square root are
 
 `box` is `[x, y, width, height]`. Each mark is one of `path` (`points`, `close`), `circle` (`at`, `r`), `box` (`at`, `size`, `corner`), `text` (`at`, `text`, `size`, `anchor`) or `field` (`field`, `low`, `high`), which fills the box in 12 steps. Any mark may have `fill` and `when`, any but `field` also `stroke`, `width` and `tone` (opacity), and all may have `each: [name, list]` to be repeated. Apart from `fill`, `stroke`, `close` and `anchor`, all of these are expressions.
 
-Colours are names from the stage theme (`ink`, `on-floor`, `item`, `accent`, `ok`, `s1` to `s6` and the rest), never values. They become `var(--su-…)`, so a form takes the look of the page around it. Numbers in the SVG are rounded to 2 places.
+Colours are names from the stage theme (`ink`, `on-floor`, `item`, `accent`, `ok`, `s1` to `s6` and the rest), never values. They become `var(--su-…)`, so a form takes the look of the page around it. Numbers in the SVG are rounded to 2 places, and a character that XML cannot hold becomes U+FFFD.
 
 ## The ledger
 

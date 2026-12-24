@@ -64,7 +64,11 @@ func do(a []string) error {
 	}
 	switch a[0] {
 	case "run":
-		b, _ := json.Marshal(map[string]any{"end": r.End, "turns": r.Turns, "period": r.Period, "work": r.Work, "genesis": r.Genesis, "head": r.Head, "out": json.RawMessage(eigenform.Canonical(r.Out))})
+		out, err := eigenform.Canonical(r.Out)
+		if err != nil {
+			return err
+		}
+		b, _ := json.Marshal(map[string]any{"end": r.End, "turns": r.Turns, "period": r.Period, "work": r.Work, "genesis": r.Genesis, "head": r.Head, "out": json.RawMessage(out)})
 		fmt.Println(string(b))
 	case "svg":
 		fmt.Println(r.SVG)
@@ -72,6 +76,11 @@ func do(a []string) error {
 		src, _ := json.Marshal(f.Source) // json.Marshal writes < as \u003c, so the form cannot close the script
 		attrs := ""
 		for k, v := range o.Params {
+			for other := range o.Params {
+				if other != k && strings.EqualFold(other, k) {
+					return fmt.Errorf("HTML cannot tell %s from %s: set them in the page with el.param()", k, other)
+				}
+			}
 			if slices.Contains(taken, strings.ToLower(k)) {
 				return fmt.Errorf("HTML uses the name %s already: leave it out here, and set it in the page with el.param(%q, ...)", k, k)
 			}
@@ -114,7 +123,8 @@ func text(v any) string {
 	if s, ok := v.(string); ok {
 		return s
 	}
-	return eigenform.Canonical(v)
+	s, _ := eigenform.Canonical(v)
+	return s
 }
 
 func options(f *eigenform.Form, a []string) (o eigenform.Options, err error) {

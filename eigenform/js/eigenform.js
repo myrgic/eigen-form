@@ -392,6 +392,7 @@ export function scene(form, m) {
   const o = [];
   if (!form.view) return o;
   for (const { src, list, i, f } of form.view.marks) for (const v of list ? need(list(m), "list", "each") : [null]) {
+    m.spend(10); // a mark that draws nothing still has to be kept
     if (list) m.slot[i] = v;
     if (f.when && !need(f.when(m), "boolean", "when")) continue;
     const k = { mark: src.mark };
@@ -411,7 +412,8 @@ export function scene(form, m) {
 }
 
 const n2 = (v) => { const r = Math.floor(finite(v * 100, "drawing") + 0.5) / 100; return canonical(r === 0 ? 0 : r); };
-const xml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+/** Text as XML can hold it: a control character has no way to be there. */
+const xml = (s) => s.replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "\ufffd").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const colour = (c) => `var(--su-${c},${COLOURS[c]})`;
 const LEVELS = 12;
 export function svg(form, marks, { label = form.title } = {}) {
@@ -444,7 +446,7 @@ const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * Holds a value to WORK items and DEEP levels before anything walks through it. Lists can share their parts, so a value
  * that was cheap to make can be endless to write out: every part is counted as often as it is seen. A number weighs 8,
- * for its digits; a text its characters and a field its places; anything else 1.
+ * for its digits; a text its characters; a field 100, for its hash, and its places; anything else 1.
  */
 function weigh(v) {
   let left = WORK;
@@ -454,7 +456,7 @@ function weigh(v) {
     pay(typeof v === "number" ? 8 : 1);
     if (typeof v === "number") { if (v - v !== 0) fail("number", "not a number that JSON can hold"); }
     else if (typeof v === "string") text(v);
-    else if (v instanceof Field) pay(v.data.length);
+    else if (v instanceof Field) pay(100 + v.data.length); // it is hashed each time
     else if (Array.isArray(v) || plain(v)) {
       if (at >= DEEP) fail("range", `a value nests more than ${DEEP} deep`);
       if (Array.isArray(v)) for (const x of v) go(x, at + 1);

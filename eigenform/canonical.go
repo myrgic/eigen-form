@@ -17,14 +17,19 @@ func hashHex(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString
 
 // Canonical writes a value as canonical JSON: keys sorted, no space, numbers as JavaScript writes them. A field stands
 // as its size and the hash of its bytes.
-func Canonical(v any) string {
+func Canonical(v any) (text string, err error) {
+	defer catch(&err)
+	return written(v), nil
+}
+
+func written(v any) string {
 	weigh(v)
 	var b strings.Builder
 	canonical(&b, v)
 	return b.String()
 }
 
-func digest(v any) string { return hashHex([]byte(Canonical(v))) }
+func digest(v any) string { return hashHex([]byte(written(v))) }
 
 func canonical(b *strings.Builder, v any) {
 	switch v := v.(type) {
@@ -63,7 +68,8 @@ func canonical(b *strings.Builder, v any) {
 
 // weigh holds a value to Work items and Deep levels before anything walks through it. Lists can share their parts, so a
 // value that was cheap to make can be endless to write out: every part is counted as often as it is seen. A
-// number weighs 8, for its digits; a text its characters and a field its places; anything else 1.
+// number weighs 8, for its digits; a text its characters; a field 100, for its hash, and its places; anything
+// else 1.
 func weigh(v any) {
 	left := Work
 	pay := func(n int) {
@@ -95,7 +101,7 @@ func weigh(v any) {
 		case string:
 			text(v)
 		case *Field:
-			pay(len(v.Data))
+			pay(100 + len(v.Data)) // it is hashed each time
 		case []any:
 			deeper()
 			for _, x := range v {
