@@ -235,16 +235,17 @@ var plain = map[string]word{
 		return o
 	}},
 	"join": {1, many, func(a []any, m *Machine) any {
-		t, n := make([]string, len(a)), 0
+		t := make([]string, len(a))
 		for i, v := range a {
 			if x, ok := v.(float64); ok {
 				t[i] = numberText(x)
 			} else {
 				t[i] = need[string](v, "join")
 			}
-			n += units(t[i])
 		}
-		m.spend(n)
+		for _, s := range t { // paid one by one: counting a long text takes time too
+			m.spend(units(s))
+		}
 		return strings.Join(t, "")
 	}},
 	"get": {3, 3, func(a []any, _ *Machine) any {

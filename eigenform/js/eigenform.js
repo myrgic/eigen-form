@@ -225,6 +225,7 @@ function checkValue(def, v, what) {
 function define(d, what, types) {
   if (!plain(d) || !types.includes(d.type)) fail("shape", `${what} is one of ${types.join(", ")}`);
   for (const k of Object.keys(d)) if (!Object.hasOwn(DEF, k) || (DEF[k] !== "any" && typeOf(d[k]) !== DEF[k])) fail("shape", `${what} cannot have that ${k}`);
+  if (what.startsWith("in ") && (d.options !== undefined || d.prereg !== undefined)) fail("shape", `${what} has no options and is never fixed`);
   if (d.scale !== undefined && !["linear", "log", "log-complement"].includes(d.scale)) fail("shape", `${what} has no such scale`);
   if (d.type === "select" && !(d.options?.length && d.options.every((o) => typeof o === "string"))) fail("shape", `${what} needs options`);
 }

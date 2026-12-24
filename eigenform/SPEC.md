@@ -15,8 +15,8 @@ A form is one JSON object. It holds no code, only expressions in the small langu
 | Key | What it is |
 | --- | --- |
 | `id`, `title`, `idea`, `family` | What it is called and what it shows. `id` and `title` are required |
-| `params` | What is chosen before it runs. The definitions are those of eigen-form's `defineParams`: `type` (`number`, `angle`, `boolean`, `select`), `min`, `max`, `default`, and optionally `step`, `scale`, `unit`, `label`, `options`, `prereg` |
-| `in` | What it can be told while it runs: `number`, `boolean`, or `pulse` (true for one turn). Each may have `min`, `max`, `default` |
+| `params` | What is chosen before it runs. The definitions are those of eigen-form's `defineParams`: `type` (`number`, `angle`, `boolean`, `select`), `min`, `max`, `default`, and optionally `step`, `scale`, `unit`, `label`, `group`, `options`, `prereg` |
+| `in` | What it can be told while it runs: `number`, `boolean`, or `pulse` (true for one turn). Each may have `min`, `max`, `default`, and `step`, `scale`, `unit`, `label`, `group` for whoever draws a control |
 | `state` | Its parts at turn 0, each an expression over the params |
 | `with` | Working names, as `[name, expression]` pairs. Each is worked out once a turn at most, and only when used |
 | `turn` | The next value of each part. All of them look at the state before the turn. A part left out stays as it is |

@@ -161,3 +161,12 @@ test("two forms that tell each other what they already know come to rest", () =>
     a.set("x", 5); assert.deepEqual([a.machine.state.n, b.machine.state.n], [5, 5]);
   } finally { still = false; }
 });
+
+test("a form that is started again whenever it settles goes on for ever, a frame at a time", () => {
+  for (still of [false, true]) {
+    frames.length = 0; const el = put({}, formText("koch")); let times = 0;
+    el.addEventListener("settled", () => { times++; el.restart(); }); el.restart(); tick(200);
+    assert.ok(times > 3 && times <= 201, `${times}`); assert.ok(!el.log.includes("fault")); el.disconnectedCallback();
+  }
+  still = false;
+});

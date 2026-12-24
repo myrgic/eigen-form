@@ -126,6 +126,9 @@ func define(v any, what string, types ...string) Def {
 			fail("shape", "%s cannot have that %s", what, k)
 		}
 	}
+	if strings.HasPrefix(what, "in ") && (o["options"] != nil || o["prereg"] != nil) {
+		fail("shape", "%s has no options and is never fixed", what)
+	}
 	if s, ok := o["scale"]; ok && s != "linear" && s != "log" && s != "log-complement" {
 		fail("shape", "%s has no such scale", what)
 	}

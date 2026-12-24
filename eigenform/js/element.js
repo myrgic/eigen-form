@@ -29,7 +29,7 @@ function dress(root) {
 }
 const Base = globalThis.HTMLElement || class {};
 export class EigenForm extends Base {
-  #form = null; #machine = null; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null; #waiting = null;
+  #form = null; #machine = null; #busy = false; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null; #waiting = null;
 
   static observedAttributes = ["paused", "src"];
   attributeChangedCallback(name) {
@@ -93,7 +93,12 @@ export class EigenForm extends Base {
   /** Whether there is anything left to wait for: a form that goes round has shown all it has. */
   #ended() { const m = this.#machine; return this.#resting() || (!!m.end && !m.pending()); }
   /** Takes turns towards the ending without drawing them, for at most so many milliseconds. #go() sees to the rest. */
-  #finish(most) { const until = performance.now() + most; while (!this.hasAttribute("paused") && !this.#ended() && performance.now() < until) this.#step(); }
+  #finish(most) {
+    if (this.#busy) return; // a listener started it again: the next frame goes on from there
+    const m = this.#machine, until = performance.now() + most;
+    this.#busy = true;
+    try { while (m === this.#machine && !this.hasAttribute("paused") && !this.#ended() && performance.now() < until) this.#step(); } finally { this.#busy = false; }
+  }
   #step() {
     const m = this.#machine, end = m.end, since = m.since;
     m.done = false; m.step();

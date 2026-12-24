@@ -68,6 +68,8 @@ const FORMS = [
   ...["constructor", "toString", "valueOf", "hasOwnProperty"].map((k) => tiny({ params: { [k]: num }, in: { isPrototypeOf: { type: "number", default: 2 } }, state: { n: 0, propertyIsEnumerable: k }, turn: { n: ["+", k, "isPrototypeOf", "propertyIsEnumerable"] } })),
   tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 1], l: ["list"] }, turn: { l: ["map", "i", ["range", 2400000], "f"] } }), tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 1], l: ["list"] }, turn: { l: ["map", "i", ["range", 40], "f"] } }),
   tiny(draw({ mark: "path", each: ["i", ["range", 1000000]], points: ["list"] })), tiny(draw({ mark: "text", at, text: ["str", "a\u0001\u001f\t\ufffe<"] })), tiny({ title: "\u0002", state: { n: ["let", "n", 1, "n"] } }), tiny({ in: { a: { type: "number" } }, turn: { n: ["let", "a", 1, "a"] } }),
+  tiny({ state: { n: 0, s: ["let", "t", twice(19, ["str", "x"], ["join", "a", "a"]), ["join", "t", "t"]] }, turn: { s: ["join", ...Array(9000).fill("s")] } }), tiny({ turn: { n: ["join", ["str", "a"], true] } }),
+  tiny({ in: { a: { type: "number", prereg: 0 } } }), tiny({ in: { a: { type: "number", options: [] } } }), tiny({ in: { a: { type: "number", label: "A", group: "g", step: 1, unit: "s", scale: "linear" } } }),
   // There is no -0.
   tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 0] } }), tiny({ params: { p: { ...num, prereg: 0 } }, turn: { n: ["str", "x"] } }),
 ].map((f) => JSON.stringify(f)).concat([
