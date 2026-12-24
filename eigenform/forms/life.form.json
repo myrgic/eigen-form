@@ -1,0 +1,14 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "life", "family": "fields", "title": "Life",
+  "idea": "Conway's rule on a sheet whose edges meet. With seed 0 a glider crosses it and comes home, so it is a cycle. Any other seed is a scatter that finds its own ending.",
+  "params": { "seed": { "type": "number", "min": 0, "max": 9999, "step": 1, "default": 0, "label": "Seed" } },
+  "state": { "cells": ["if", ["=", "seed", 0],
+    ["deposit", ["grid", "u", "v", 24, 24, 0], ["list", ["list", 11, 10], ["list", 12, 11], ["list", 10, 12], ["list", 11, 12], ["list", 12, 12]], 1, 1],
+    ["grid", "u", "v", 24, 24, ["if", ["<", ["chance", "seed", "u", "v"], 0.3], 1, 0]]] },
+  "turn": { "cells": ["grid", "x", "y", 24, 24, ["let", "near", ["fold", "sum", "d", ["list", ["list", 23, 23], ["list", 0, 23], ["list", 1, 23], ["list", 23, 0], ["list", 1, 0], ["list", 23, 1], ["list", 0, 1], ["list", 1, 1]], 0,
+      ["+", "sum", ["get", "cells", ["mod", ["+", "x", ["at", "d", 0]], 24], ["mod", ["+", "y", ["at", "d", 1]], 24]]]],
+    ["if", ["or", ["=", "near", 3], ["and", ["=", "near", 2], ["=", ["get", "cells", "x", "y"], 1]]], 1, 0]]] },
+  "room": 2000, "rate": 12,
+  "out": { "alive": { "type": "number", "value": ["total", "cells"] } },
+  "view": { "box": [0, 0, 100, 100], "marks": [{ "mark": "field", "field": "cells", "high": 1, "fill": "item" }] }
+}

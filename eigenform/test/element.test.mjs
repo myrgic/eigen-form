@@ -1,0 +1,99 @@
+// <eigen-form> on a page that is only pretended: time, loading and the screen are moved by hand.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { formText } from "./vectors.mjs";
+
+const frames = [], loads = {}; let now = 0, still = false;
+class Page extends EventTarget {
+  attributes = {}; style = {}; innerHTML = ""; isConnected = false; script = null;
+  getAttribute(k) { return this.attributes[k.toLowerCase()] ?? null; }
+  hasAttribute(k) { return this.getAttribute(k) !== null; }
+  #change(k) { if (this.constructor.observedAttributes.includes(k)) this.attributeChangedCallback(k); }
+  setAttribute(k, v) { this.attributes[k] = String(v); this.#change(k); }
+  removeAttribute(k) { delete this.attributes[k]; this.#change(k); }
+  querySelector() { return this.script && { textContent: this.script }; }
+}
+Object.assign(globalThis, {
+  HTMLElement: Page, customElements: { get() {}, define() {} }, matchMedia: () => ({ matches: still }),
+  IntersectionObserver: class { constructor(f) { this.f = f; } observe(el) { el.seen = (isIntersecting) => this.f([{ isIntersecting }]); } disconnect() {} },
+  requestAnimationFrame: (f) => frames.push(f), cancelAnimationFrame: (id) => { frames[id - 1] = null; },
+  fetch: (src) => new Promise((done) => { loads[src] = (text) => done({ ok: true, text: async () => text }); }),
+});
+const { EigenForm } = await import("../js/element.js");
+const { read, start, run } = await import("../js/eigenform.js");
+
+const tick = (n = 1) => { for (let i = 0; i < n; i++) { now += 100; for (const f of frames.splice(0)) f?.(now); } };
+const settle = () => new Promise((r) => setTimeout(r, 5));
+const put = (attributes = {}, script = null) => {
+  const el = new EigenForm(), log = el.log = []; el.script = script;
+  for (const t of ["settled", "cycle", "room", "fault"]) el.addEventListener(t, () => log.push(t));
+  for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, v);
+  el.isConnected = true; el.connectedCallback(); return el;
+};
+const count = (more) => JSON.stringify({ apiVersion: "eigenform/v1", kind: "Form", id: "count", title: "Count", state: { n: 0 }, turn: { n: ["+", "n", 1] }, room: 20, ...more });
+
+test("it settles, says so once, rests, and goes on when it is told something", () => {
+  const el = put({}, formText("latch")); tick(50);
+  assert.deepEqual(el.log, ["settled"]);
+  assert.equal(frames.length, 0, "a page at rest asks for no frames");
+  el.set("wake"); tick(50);
+  assert.equal(el.machine.state.awake, true);
+  assert.deepEqual(el.log, ["settled", "settled"]);
+  assert.match(el.innerHTML, /awake/);
+});
+
+test("the ledger's head stays right however long the page is open", () => {
+  const el = put({ rate: 5000 }, formText("heartbeat")); while (el.machine.turns < 5000) tick();
+  const m = start(read(formText("heartbeat"))); while (m.turns < el.machine.turns) m.step();
+  assert.equal(el.machine.head, m.head);
+  assert.ok(el.machine.ledger.length <= 4096);
+  assert.equal(el.machine.ledger.at(-1).seq, m.ledger.at(-1).seq);
+  assert.deepEqual(el.log, ["cycle"]);
+  el.disconnectedCallback();
+});
+
+test("it stops where its room ends, and has that room again when it hears something new", () => {
+  const el = put({}, count({ in: { more: { type: "number", default: 0 } } })); tick(50);
+  assert.deepEqual([el.machine.turns, el.log, frames.length], [20, ["room"], 0]);
+  el.set("more", 1); tick(50);
+  assert.deepEqual([el.machine.turns, el.log], [40, ["room", "room"]]);
+});
+
+test("what is loaded last is shown, and what was said early is kept", async () => {
+  const el = put({ src: "a" });
+  el.param("stiffness", 300); el.set("target", 0.25);
+  el.setAttribute("src", "b"); loads.b(formText("spring")); await settle(); loads.a(formText("koch")); await settle();
+  assert.equal(el.form.id, "spring");
+  assert.equal(el.machine.params.stiffness, 300);
+  tick(200); assert.ok(Math.abs(el.machine.state.x - 0.25) < 0.01);
+  el.setAttribute("src", "c"); el.form = count(); loads.c(formText("koch")); await settle();
+  assert.equal(el.form.id, "count", "a form that was set wins over one still on its way");
+  const late = new EigenForm(); late.isConnected = true; late.connectedCallback(); late.setAttribute("src", "d"); loads.d(formText("koch")); await settle();
+  assert.equal(late.form.id, "koch", "src can come after the element");
+  el.disconnectedCallback(); late.disconnectedCallback();
+});
+
+test("a form that cannot start leaves the one before running", () => {
+  const el = put({}, count());
+  assert.throws(() => { el.form = count({ state: { n: ["/", 1, 0] } }); }, { code: "number" });
+  assert.throws(() => { el.form = { ...JSON.parse(count()), digest: "x" }; }, { code: "shape" });
+  tick(3); assert.equal(el.form, el.machine.form); assert.ok(el.machine.turns > 0);
+  el.disconnectedCallback();
+  assert.deepEqual(put({}, "{").log, ["fault"]);
+});
+
+test("it waits while it is paused, out of sight or taken off the page", () => {
+  const el = put({}, formText("heartbeat")), at = () => el.machine.turns; tick(5);
+  for (const [stop, go] of [[() => el.setAttribute("paused", ""), () => el.removeAttribute("paused")], [() => el.seen(false), () => el.seen(true)], [() => { el.isConnected = false; el.disconnectedCallback(); }, () => { el.isConnected = true; el.connectedCallback(); }]]) {
+    stop(); tick(2); const t = at(); tick(10); assert.equal(at(), t); go(); tick(5); assert.ok(at() > t);
+  }
+  el.disconnectedCallback();
+});
+
+test("where less motion is asked for, only the ending is drawn", () => {
+  still = true; frames.length = 0;
+  try {
+    const el = put({}, formText("koch")); assert.equal(frames.length, 0);
+    assert.equal(el.innerHTML, run(read(formText("koch"))).svg());
+  } finally { still = false; }
+});

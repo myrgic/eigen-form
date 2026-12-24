@@ -1,0 +1,19 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "fixed-point", "family": "loops", "title": "Fixed point",
+  "idea": "Take the cosine, and take the cosine of that. Wherever it starts, it comes to the one number that is its own cosine. Here it rests when a turn moves it by less than a billionth: in the last bit it would go back and forth for ever.",
+  "params": { "from": { "type": "number", "min": 0, "max": 1.5, "step": 0.01, "default": 0.05, "label": "Start" } },
+  "state": { "x": "from", "seen": ["list", "from"] },
+  "with": [["next", ["cos", "x"]]],
+  "turn": { "x": "next", "seen": ["flat", ["list", "seen", ["list", "next"]]] },
+  "same": ["round", ["abs", ["-", "next", "x"]], 9],
+  "room": 200, "rate": 8,
+  "out": { "x": { "type": "number", "value": "x" } },
+  "view": { "box": [-8, -8, 116, 116], "marks": [
+    { "mark": "path", "points": ["list", ["list", 0, 100], ["list", 100, 0]], "stroke": "mute-floor", "width": 0.75 },
+    { "mark": "path", "points": ["map", "i", ["range", 41], ["let", "a", ["*", "i", 0.0375], ["list", ["*", "a", 66.7], ["-", 100, ["*", ["cos", "a"], 66.7]]]]], "stroke": "on-floor", "width": 2 },
+    { "mark": "path", "points": ["map", "i", ["range", ["-", ["*", 2, ["len", "seen"]], 1]], ["let", "j", ["floor", ["/", "i", 2]],
+      ["list", ["*", 66.7, ["at", "seen", "j"]], ["-", 100, ["*", 66.7, ["at", "seen", ["+", "j", ["mod", "i", 2]]]]]]]], "stroke": "item", "width": 1 },
+    { "mark": "circle", "at": ["list", ["*", 66.7, "x"], ["-", 100, ["*", 66.7, "x"]]], "r": 3, "fill": "item" },
+    { "mark": "text", "at": ["list", 100, 100], "text": ["round", "x", 6], "size": 7, "anchor": "end", "fill": "on-floor" }
+  ] }
+}

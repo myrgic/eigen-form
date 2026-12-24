@@ -1,0 +1,23 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "torus-knot", "family": "curves", "title": "Torus knot",
+  "idea": "A point that goes round two ways at once and comes home. The Myrgic mark is the one with 2 and 3. The strand that is higher passes over.",
+  "params": {
+    "p": { "type": "number", "min": 1, "max": 7, "step": 1, "default": 2, "label": "Turns around" },
+    "q": { "type": "number", "min": 2, "max": 9, "step": 1, "default": 3, "label": "Turns through" },
+    "laps": { "type": "number", "min": 60, "max": 600, "step": 1, "default": 180, "label": "Turns to come home" }
+  },
+  "state": { "k": 0 },
+  "with": [["tau", 6.283185307179586]],
+  "turn": { "k": ["mod", ["+", "k", 1], "laps"] },
+  "room": 1000, "rate": 40,
+  "out": { "height": { "type": "number", "value": ["sin", ["*", "tau", "q", ["/", "k", "laps"]]] } },
+  "view": { "box": [-104, -104, 208, 208], "marks": [
+    { "each": ["j", ["range", "q"]], "mark": "path", "stroke": "on-floor", "width": 11, "points": ["map", "i", ["range", 33],
+      ["let", "b", ["*", "tau", ["+", "j", 0.5, ["/", "i", 64]]], ["let", "a", ["/", ["*", "b", "p"], "q"], ["let", "r", ["+", 60, ["*", 30, ["cos", "b"]]], ["list", ["*", "r", ["cos", "a"]], ["*", "r", ["sin", "a"]]]]]]] },
+    { "each": ["j", ["range", "q"]], "mark": "path", "stroke": "floor", "width": 22, "points": ["map", "i", ["range", 25],
+      ["let", "b", ["*", "tau", ["+", "j", 0.0625, ["/", "i", 64]]], ["let", "a", ["/", ["*", "b", "p"], "q"], ["let", "r", ["+", 60, ["*", 30, ["cos", "b"]]], ["list", ["*", "r", ["cos", "a"]], ["*", "r", ["sin", "a"]]]]]]] },
+    { "each": ["j", ["range", "q"]], "mark": "path", "stroke": "on-floor", "width": 11, "points": ["map", "i", ["range", 33],
+      ["let", "b", ["*", "tau", ["+", "j", ["/", "i", 64]]], ["let", "a", ["/", ["*", "b", "p"], "q"], ["let", "r", ["+", 60, ["*", 30, ["cos", "b"]]], ["list", ["*", "r", ["cos", "a"]], ["*", "r", ["sin", "a"]]]]]]] },
+    { "mark": "circle", "r": 8, "fill": "item", "at": ["let", "t", ["*", "tau", ["/", "k", "laps"]], ["let", "r", ["+", 60, ["*", 30, ["cos", ["*", "t", "q"]]]], ["list", ["*", "r", ["cos", ["*", "t", "p"]]], ["*", "r", ["sin", ["*", "t", "p"]]]]]] }
+  ] }
+}

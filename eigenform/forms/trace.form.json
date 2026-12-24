@@ -1,0 +1,13 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "trace", "family": "fields", "title": "Trace in a medium",
+  "idea": "One layer of a medium. What is left in it spreads and fades by itself, until to a hundredth nothing more is lost.",
+  "params": { "keep": { "type": "number", "min": 0.5, "max": 0.999, "default": 0.98, "scale": "log-complement", "label": "Kept each turn" } },
+  "in": { "drop": { "type": "pulse" }, "x": { "type": "number", "min": 0, "max": 1, "default": 0.5 }, "y": { "type": "number", "min": 0, "max": 1, "default": 0.5 } },
+  "state": { "layer": ["deposit", ["grid", "u", "v", 40, 40, 0], ["list", ["list", 12, 12], ["list", 28, 15], ["list", 19, 29]], 255, 255] },
+  "with": [["left", ["relax", "layer", "keep"]]],
+  "turn": { "layer": ["if", "drop", ["deposit", "left", ["list", ["list", ["*", "x", 40], ["*", "y", 40]]], 255, 255], "left"] },
+  "same": ["round", ["total", "layer"], 2],
+  "room": 2000, "rate": 20,
+  "out": { "total": { "type": "number", "value": ["total", "layer"] } },
+  "view": { "box": [0, 0, 100, 100], "marks": [{ "mark": "field", "field": "layer", "high": 6, "fill": "item" }] }
+}
