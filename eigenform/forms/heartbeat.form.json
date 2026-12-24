@@ -1,0 +1,13 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "heartbeat", "family": "marks", "title": "Heartbeat",
+  "idea": "A boundary that contains itself. It is marked when it is not, so it never rests: the smallest cycle there is.",
+  "state": { "beat": false },
+  "turn": { "beat": ["mark", "beat"] },
+  "room": 100, "rate": 2,
+  "out": { "beat": { "type": "boolean", "value": "beat" } },
+  "view": { "box": [0, 0, 100, 100], "marks": [
+    { "mark": "box", "at": ["list", 18, 18], "size": ["list", 64, 64], "corner": 12, "stroke": "on-floor", "width": ["if", "beat", 7, 1.5] },
+    { "mark": "box", "at": ["list", 34, 34], "size": ["list", 32, 32], "corner": 6, "stroke": "on-floor", "width": ["if", "beat", 1, 4] },
+    { "mark": "box", "at": ["list", 42, 42], "size": ["list", 16, 16], "corner": 3, "stroke": "on-floor", "width": ["if", "beat", 2.5, 0.75] }
+  ] }
+}

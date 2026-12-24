@@ -4,6 +4,8 @@ A mathematical design library for parameterized eigenform rendering. eigen-form 
 
 > **v0.2**: declared parameter schemas (`src/params/define.js`) and a generated control-surface panel (`src/panel/render.js`), themed by a canonical token file every SDK-consuming page shares. **v0.1**: torus-knot family, split along its dynamics/palette/backends/lifecycle seams with headless golden-op regression tests. See `ROADMAP.md`.
 
+> **`eigenform/`**: a library of forms (loops, cycles, curves, signals, fields) written as data, with engines for JavaScript, HTML and Go that give the same bytes. See [eigenform/README.md](eigenform/README.md).
+
 Canonical home: this repository (`myrgic/eigen-form`), extracted from
 `myrgic/sites` `packages/eigen-form/` on 2026-08-10. The sites checkout
 remains a consumer. Showcase: https://myrgic.github.io/eigen-form/
