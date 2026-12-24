@@ -234,9 +234,9 @@ export function read(source) {
   let src = source;
   if (typeof source === "string") try { src = JSON.parse(source); } catch (e) { fail("shape", `this is not JSON: ${e.message}`); }
   if (!plain(src) || src.apiVersion !== "eigenform/v1" || src.kind !== "Form") fail("shape", 'a form says "apiVersion": "eigenform/v1", "kind": "Form"');
-  const text = canonical(src), bytes = utf8(text);
+  const bytes = utf8(canonical(src));
   if (bytes.length > LONG) fail("range", `a form takes at most ${LONG} bytes`);
-  src = JSON.parse(text); // a copy, so nobody can change it under a running form
+  if (src === source) src = JSON.parse(JSON.stringify(src)); // a copy, so nobody can change it under a running form; its names keep their order
   for (const k of Object.keys(src)) if (!KEYS.includes(k)) fail("shape", `a form has no "${k}"`);
   if (typeof src.id !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(src.id)) fail("shape", "a form needs an id like slime-mold");
   if (typeof src.title !== "string" || !src.title) fail("shape", "a form needs a title");

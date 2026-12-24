@@ -123,5 +123,6 @@ test("a form that was read is a copy, and only a real one is taken as read", () 
   src.turn.n = "ghost";
   assert.equal(run(f).turns, 5);
   assert.equal(read(f), f);
+  assert.deepEqual(Object.keys(form("latch").inputs), ["wake", "sleep"], "names stay in the order the form gives them");
   assert.equal(code(() => read({ ...tiny(), digest: "x" })), "shape");
 });
