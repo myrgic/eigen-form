@@ -13,6 +13,7 @@
  * A form that has settled takes no more turns until it is told something, so a page at rest costs nothing. The same
  * holds for one that has used its room; being told something new gives it that room again. It also
  * waits while it is off screen. Where a person asks for less motion, only its ending is drawn.
+ * A form written inside is replaced by its drawing, so a copy of the element (cloneNode) needs its form set again.
  * Colours come from the --su-* variables around it. An SVG drawn on a server can stand inside until the form is ready.
  */
 import { read, start } from "./eigenform.js";
@@ -29,7 +30,7 @@ function dress(root) {
 }
 const Base = globalThis.HTMLElement || class {};
 export class EigenForm extends Base {
-  #form = null; #machine = null; #busy = false; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null; #waiting = null;
+  #form = null; #machine = null; #telling = false; #undrawn = false; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null; #waiting = null;
 
   static observedAttributes = ["paused", "src"];
   attributeChangedCallback(name) {
@@ -76,6 +77,7 @@ export class EigenForm extends Base {
     for (const [k, v] of early) this.#try(() => m.set(k, v));
     m.out(); m.svg();
     this.#form = form; this.#params = given; this.#machine = m; this.#owed = 0; this.#last = 0;
+    if (this.#telling) { this.#undrawn = true; this.#go(); return; } // a listener asked for this: the next frame goes on, or two could call each other for ever
     const fine = !this.#still() || this.#try(() => this.#finish(500));
     this.#draw(); if (fine) this.#go();
   }
@@ -86,18 +88,16 @@ export class EigenForm extends Base {
   /** Tells the form something: a number, true or false, or a pulse. Before the form is there, it is kept for it. */
   set(name, value = true) {
     if (!this.#machine) { this.#early[name] = value; return; }
-    this.#machine.set(name, value); if (!this.#still() || !this.#machine.news() || this.#try(() => { this.#finish(500); this.#draw(); })) this.#go();
+    this.#machine.set(name, value); this.#go();
   }
 
   #still() { return !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches; }
   /** Whether there is anything left to wait for: a form that goes round has shown all it has. */
-  #ended() { const m = this.#machine; return this.#resting() || (!!m.end && !m.pending()); }
+  #ended() { const m = this.#machine; return this.#resting() || (!!m.end && !m.news()); }
   /** Takes turns towards the ending without drawing them, for at most so many milliseconds. #go() sees to the rest. */
   #finish(most) {
-    if (this.#busy) return; // a listener started it again: the next frame goes on from there
     const m = this.#machine, until = performance.now() + most;
-    this.#busy = true;
-    try { while (m === this.#machine && !this.hasAttribute("paused") && !this.#ended() && performance.now() < until) this.#step(); } finally { this.#busy = false; }
+    while (m === this.#machine && !this.hasAttribute("paused") && !this.#ended() && performance.now() < until) this.#step();
   }
   #step() {
     const m = this.#machine, end = m.end, since = m.since;
@@ -107,26 +107,29 @@ export class EigenForm extends Base {
     if (m.end) { if (m.end !== end || m.since !== since) this.#tell(m.end); }
     else if (m.turns - m.since >= m.room) { m.done = true; this.#tell("room"); }
   }
-  #resting() { const m = this.#machine; return !m || (m.done ? !m.news() : m.end === "settled" && !m.pending()); }
+  #resting() { const m = this.#machine; return !m || ((m.done || m.end === "settled") && !m.news()); }
   #go() {
-    if (this.#frame || !this.isConnected || !this.#seen || this.hasAttribute("paused") || (this.#still() ? this.#ended() : this.#resting())) return;
+    if (this.#frame || !this.isConnected || !this.#seen || this.hasAttribute("paused") || (!this.#undrawn && (this.#still() ? this.#ended() : this.#resting()))) return;
     this.#frame = requestAnimationFrame((t) => this.#tick(t));
   }
   #tick(t) {
     this.#frame = 0;
-    if (this.#still()) return this.#try(() => { this.#finish(24); if (this.#ended()) this.#draw(); this.#go(); });
+    if (this.#still()) return this.#try(() => { this.#finish(24); if (this.#undrawn || this.#ended()) this.#draw(); this.#go(); });
     const asked = Number(this.getAttribute("rate")), rate = asked > 0 ? asked : this.#form.rate, dt = this.#last ? Math.min(0.1, (t - this.#last) / 1000) : 1 / rate;
     this.#last = t; this.#owed += dt * rate;
     this.#try(() => {
       const by = performance.now() + 24; let moved = false; // slow forms take fewer turns, and the page stays quick
-      while (this.#owed >= 1) { this.#owed -= 1; this.#step(); moved = true; if (this.#resting()) break; if (performance.now() > by) { this.#owed = 0; break; } }
-      if (moved) this.#draw();
+      while (this.#owed >= 1 && !this.#resting()) { this.#owed -= 1; this.#step(); moved = true; if (this.#resting()) break; if (performance.now() > by) { this.#owed = 0; break; } }
+      if (moved || this.#undrawn) this.#draw();
       if (this.#resting()) { this.#last = 0; this.#owed = 0; }
       this.#go();
     });
   }
-  #draw() { const m = this.#machine; this.innerHTML = m.svg(); this.#tell("turn", { turns: m.turns, end: m.end, period: m.period, out: m.out() }); }
-  #tell(type, detail = { turns: this.#machine.turns, period: this.#machine.period }) { this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true })); }
+  #draw() { const m = this.#machine; this.#undrawn = false; this.innerHTML = m.svg(); this.#tell("turn", { turns: m.turns, end: m.end, period: m.period, out: m.out() }); }
+  #tell(type, detail = { turns: this.#machine.turns, period: this.#machine.period }) {
+    const before = this.#telling; this.#telling = true;
+    try { this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true })); } finally { this.#telling = before; }
+  }
   #fault(e) { this.dispatchEvent(new CustomEvent("fault", { detail: e, bubbles: true })); console.error(`<eigen-form>: ${e.message}`); }
   #try(f) { try { f(); return true; } catch (e) { this.#fault(e); return false; } }
 }

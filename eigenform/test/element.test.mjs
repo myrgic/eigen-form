@@ -152,14 +152,23 @@ test("a param that was wrong can be put right, and a load can be called off", as
   assert.equal(el.form.id, "torus-knot"); el.disconnectedCallback();
 });
 
-test("two forms that tell each other what they already know come to rest", () => {
-  const one = count({ in: { x: { type: "number", default: 0 } }, turn: { n: "x" }, out: { x: { value: "n" } } });
-  still = true;
-  try {
-    const a = put({}, one), b = put({}, one);
-    a.addEventListener("turn", (e) => b.set("x", e.detail.out.x)); b.addEventListener("turn", (e) => a.set("x", e.detail.out.x));
-    a.set("x", 5); assert.deepEqual([a.machine.state.n, b.machine.state.n], [5, 5]);
-  } finally { still = false; }
+test("forms that feed each other, or themselves, come to the same end with and without motion", () => {
+  const one = (most) => count({ in: { x: { type: "number", default: 0 } }, turn: { n: ["min", most, ["+", "x", 1]] }, out: { x: { value: "n" } } });
+  for (still of [false, true]) {
+    frames.length = 0;
+    const a = put({}, one(400)), b = put({}, one(400)), c = put({}, one(300));
+    a.addEventListener("turn", (e) => b.set("x", e.detail.out.x)); b.addEventListener("turn", (e) => a.set("x", e.detail.out.x)); c.addEventListener("turn", (e) => c.set("x", e.detail.out.x));
+    a.set("x", 5); c.set("x", 1);
+    for (let i = 0; i < 2000 && frames.some(Boolean); i++) tick();
+    assert.deepEqual([a, b, c].map((el) => el.machine.state.n), [400, 400, 300]);
+    assert.ok(!frames.some(Boolean), "and then they rest");
+    assert.ok([a, b, c].every((el) => !el.log.includes("fault")));
+    const d = put({}, count({ params: { p: { type: "number", min: 0, max: 900, default: 0 } }, turn: { n: "p" }, out: { p: { value: "p" } } }));
+    d.addEventListener("turn", (e) => { if (e.detail.out.p < 900) d.param("p", e.detail.out.p + 1); });
+    d.restart(); for (let i = 0; i < 3000 && frames.some(Boolean); i++) tick();
+    assert.equal(d.machine.state.n, 900); assert.match(d.innerHTML, /^<svg/);
+  }
+  still = false;
 });
 
 test("a form that is started again whenever it settles goes on for ever, a frame at a time", () => {

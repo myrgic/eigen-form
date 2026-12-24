@@ -38,7 +38,7 @@ go run ./cmd/eigenform run latch in@0:wake=true
 go run ./cmd/eigenform svg koch depth=3 > koch.svg
 ```
 
-`js/pack.js` and `ReadPack` read and write many forms as one `.mon` pack.
+Many forms travel as one `.mon` pack: `js/pack.js` writes and reads them, and `ReadPack` reads them in Go.
 
 ## One result everywhere
 

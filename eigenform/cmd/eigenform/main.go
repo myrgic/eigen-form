@@ -7,7 +7,8 @@
 //	eigenform svg  koch depth=3 > koch.svg
 //	eigenform html slime-mold > slime.html      a page with the drawing in it, that goes on where a browser can
 //
-// A form is an id from the library, a .form.json file, or id@pack.mon. room=N limits the turns.
+// A form is an id from the library, a .form.json file, or id@pack.mon. room=N limits the turns, unless the form has a
+// param of that name.
 package main
 
 import (
@@ -75,6 +76,9 @@ func do(a []string) error {
 	case "html":
 		src, _ := json.Marshal(f.Source) // json.Marshal writes < as \u003c, so the form cannot close the script
 		attrs := ""
+		if o.Room > 0 || len(o.In) > 0 {
+			return fmt.Errorf("html takes params alone: the page starts at turn 0 and hears what it is told there")
+		}
 		for k, v := range o.Params {
 			for other := range o.Params {
 				if other != k && strings.EqualFold(other, k) {
@@ -144,7 +148,7 @@ func options(f *eigenform.Form, a []string) (o eigenform.Options, err error) {
 		} else if text == "true" || text == "false" {
 			v = text == "true"
 		}
-		if k == "room" {
+		if _, param := f.Params["room"]; k == "room" && !param {
 			if o.Room, err = strconv.Atoi(text); err != nil || o.Room < 1 {
 				return o, fmt.Errorf("room is a whole number, 1 or more")
 			}
