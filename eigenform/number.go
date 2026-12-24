@@ -64,14 +64,7 @@ func exp(x float64) float64 {
 	for i := 14; i > 0; i-- {
 		s = 1 + float64(float64(r*s)/float64(i))
 	}
-	by := 2.0
-	if k < 0 {
-		by = 0.5
-	}
-	for i := math.Abs(k); i > 0; i-- {
-		s *= by
-	}
-	return s
+	return math.Ldexp(s, int(k)) // exact: it never leaves the normal numbers
 }
 
 func chance(whole []any) float64 {

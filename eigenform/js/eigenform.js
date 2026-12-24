@@ -39,15 +39,15 @@ function circular(x, shift) {
 export const sin = (x) => circular(x, 0), cos = (x) => circular(x, 1);
 
 const LN2_HI = 6.93147180369123816490e-01, LN2_LO = 1.90821492927058770002e-10, ONE_OVER_LN2 = 1.44269504088896338700e+00;
+/** 2 to the k, for k from -1010 to 1010: all of them exact. */
+const TWO = new Float64Array(2021); TWO[1010] = 1; for (let k = 1; k <= 1010; k++) { TWO[1010 + k] = TWO[1009 + k] * 2; TWO[1010 - k] = TWO[1011 - k] * 0.5; }
 export function exp(x) {
   if (x < -700) return 0;
   if (!(x <= 700)) fail("number", "exp takes 700 at most");
   const k = Math.floor(x * ONE_OVER_LN2 + 0.5), r = (x - k * LN2_HI) - k * LN2_LO;
   let s = 1;
   for (let i = 14; i > 0; i--) s = 1 + (r * s) / i;
-  const by = k < 0 ? 0.5 : 2;
-  for (let i = Math.abs(k); i > 0; i--) s *= by;
-  return s;
+  return s * TWO[1010 + k];
 }
 
 /** A number from 0 up to 1 that depends on whole numbers alone. The same ones always give the same chance. */
@@ -325,7 +325,7 @@ export function start(form, { params = {}, room } = {}) {
     if (d.prereg !== undefined && m.params[k] !== d.prereg) fail("range", `param ${k} is fixed at ${d.prereg}`);
   }
   for (const [k, d] of entries(form.inputs)) m.in[k] = checkValue(d, restOf(d), `in ${k}`);
-  const fresh = () => { m.left = WORK; m.has.fill(false); };
+  const fresh = () => { m.left = WORK; m.has.fill(false); m.known.fill(null); m.slot.fill(null); }; // nothing is held from one turn to the next but the state
   const keyOf = () => { fresh(); return digest(form.same ? form.same(m) : m.state); }; // a value also has a weight of its own, see weigh()
   // Blocks have the shape of CogOS's CogBlock, so a reader of those can check a run made here.
   const append = (from, type, payload) => {

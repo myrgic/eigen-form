@@ -143,3 +143,10 @@ test("a prereg param is fixed, and -0 is 0 wherever a form comes from", () => {
   const zero = (z) => ({ ...tiny(), state: { n: 0, f: ["grid", "x", "y", 1, 1, z] } });
   assert.equal(run(read(zero(-0))).head, run(read(JSON.stringify(zero(0)))).head);
 });
+
+test("a run holds its state and nothing else from one turn to the next", () => {
+  const term = (i) => ["if", ["=", "n", i], ["let", `v${i}`, ["range", 100], ["len", `v${i}`]], 0];
+  const m = start(read(tiny({ with: [["w", ["range", 50]]], turn: { n: ["+", "n", 1, ["*", 0, ["+", ["len", "w"], term(0), term(1)]]] } })));
+  m.step(); m.step();
+  assert.ok([...m.slot, ...m.known].every((v) => v === null));
+});

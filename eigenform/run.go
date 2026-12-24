@@ -48,7 +48,9 @@ func (m *Machine) spend(n int) {
 		fail("work", "one turn takes too much work")
 	}
 }
-func (m *Machine) fresh() { m.left = Work; clear(m.known) }
+
+// fresh lets go of all but the state, so nothing else is held from one turn to the next.
+func (m *Machine) fresh() { m.left = Work; clear(m.known); clear(m.slot) }
 func (m *Machine) keyOf() string {
 	m.fresh()
 	if m.Form.same != nil {

@@ -95,6 +95,11 @@ test("where less motion is asked for, only the ending is drawn", () => {
   try {
     const el = put({}, formText("koch")); assert.equal(frames.length, 0);
     assert.equal(el.innerHTML, run(read(formText("koch"))).svg());
+    const long = put({}, count({ room: 100000 })); let shown = 0; long.addEventListener("turn", () => shown++); // longer than one go
+    while (frames.length) tick();
+    assert.deepEqual([long.machine.turns, long.log, shown], [100000, ["room"], 1]);
+    const held = put({ paused: "" }, formText("koch")); assert.equal(held.machine.turns, 0);
+    held.removeAttribute("paused"); tick(); assert.equal(held.machine.end, "settled");
   } finally { still = false; }
 });
 

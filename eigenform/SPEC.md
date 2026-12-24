@@ -63,7 +63,7 @@ A number, `true` or `false` is itself. A text is a name. Anything else is a list
 
 **Depth.** An expression may nest 256 deep, counted on through the working names it uses.
 
-**What a host owes a stranger's form.** These limits make every turn and every drawing end. They do not make them quick: a form made to be slow can take a second or two for one turn, and can do that for every turn of its room. A host that runs such a form should take the turns itself (`start` and `step`), stop when it has seen enough, and keep it off a thread that people are waiting for, for example in a worker. `<eigen-form>` runs on the page's own thread, so give it forms you trust.
+**What a host owes a stranger's form.** These limits make every turn and every drawing end. They do not make them quick or light: a form made to be slow can take a few seconds and a few hundred megabytes for one turn, and can do that for every turn of its room. From one turn to the next it holds its state, and what the run keeps: a block of its ledger and a hash for each turn. A host that runs such a form should take the turns itself (`start` and `step`), stop when it has seen enough, and keep it off a thread that people are waiting for, for example in a worker. `<eigen-form>` runs on the page's own thread, so give it forms you trust.
 
 **Errors** have a code: `shape`, `name`, `arity`, `type`, `number`, `range`, `work`. A form with more than one fault is refused everywhere, but which fault is told first can differ. An object must not have the same key twice; readers may differ on one that does.
 
@@ -89,4 +89,4 @@ Hashes are SHA-256 of canonical JSON (sorted keys, no spaces, numbers as JavaScr
 
 ## Packs
 
-Many forms travel as `forms/<id>.form.json` in a `.mon` file (`pack.monengine/v1`, type `library`). A reader takes 512 files at most, 4 MiB in one and 16 MiB in all, and refuses a pack whose files and manifest do not match one to one.
+Many forms travel as `forms/<id>.form.json` in a `.mon` file (`pack.monengine/v1`, type `library`). A reader takes 512 files at most, 4 MiB in one and 16 MiB in all, and refuses a pack whose files and manifest do not match one to one. What is wrong with a damaged zip may be seen by one reader and not by another, but no reader takes a form that differs from its hash.

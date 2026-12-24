@@ -76,8 +76,8 @@ export class EigenForm extends Base {
     for (const [k, v] of early) this.#try(() => m.set(k, v));
     m.out(); m.svg();
     this.#form = form; this.#params = given; this.#machine = m; this.#owed = 0; this.#last = 0;
-    if (this.#still()) this.#try(() => this.#finish());
-    this.#draw(); this.#go();
+    const fine = !this.#still() || this.#try(() => this.#finish(500));
+    this.#draw(); if (fine) this.#go();
   }
   /** Starts again from turn 0. */
   restart() { if (this.#form) this.#begin(this.#form, this.#params); }
@@ -86,12 +86,14 @@ export class EigenForm extends Base {
   /** Tells the form something: a number, true or false, or a pulse. Before the form is there, it is kept for it. */
   set(name, value = true) {
     if (!this.#machine) { this.#early[name] = value; return; }
-    this.#machine.set(name, value); if (this.#still() && this.#machine.news()) this.#try(() => { this.#finish(); this.#draw(); }); this.#go();
+    this.#machine.set(name, value); if (!this.#still() || !this.#machine.news() || this.#try(() => { this.#finish(500); this.#draw(); })) this.#go();
   }
 
   #still() { return !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches; }
-  /** Takes turns until the form rests or goes round, for at most half a second. */
-  #finish() { const m = this.#machine, until = performance.now() + 500; while (!this.#resting() && !(m.end && !m.pending()) && performance.now() < until) this.#step(); }
+  /** Whether there is anything left to wait for: a form that goes round has shown all it has. */
+  #ended() { const m = this.#machine; return this.#resting() || (!!m.end && !m.pending()); }
+  /** Takes turns towards the ending without drawing them, for at most so many milliseconds. #go() sees to the rest. */
+  #finish(most) { const until = performance.now() + most; while (!this.hasAttribute("paused") && !this.#ended() && performance.now() < until) this.#step(); }
   #step() {
     const m = this.#machine, end = m.end, since = m.since;
     m.done = false; m.step();
@@ -102,11 +104,12 @@ export class EigenForm extends Base {
   }
   #resting() { const m = this.#machine; return !m || (m.done ? !m.news() : m.end === "settled" && !m.pending()); }
   #go() {
-    if (this.#frame || !this.isConnected || !this.#seen || this.hasAttribute("paused") || this.#still() || this.#resting()) return;
+    if (this.#frame || !this.isConnected || !this.#seen || this.hasAttribute("paused") || (this.#still() ? this.#ended() : this.#resting())) return;
     this.#frame = requestAnimationFrame((t) => this.#tick(t));
   }
   #tick(t) {
     this.#frame = 0;
+    if (this.#still()) return this.#try(() => { this.#finish(24); if (this.#ended()) this.#draw(); this.#go(); });
     const asked = Number(this.getAttribute("rate")), rate = asked > 0 ? asked : this.#form.rate, dt = this.#last ? Math.min(0.1, (t - this.#last) / 1000) : 1 / rate;
     this.#last = t; this.#owed += dt * rate;
     this.#try(() => {
@@ -120,6 +123,6 @@ export class EigenForm extends Base {
   #draw() { const m = this.#machine; this.innerHTML = m.svg(); this.#tell("turn", { turns: m.turns, end: m.end, period: m.period, out: m.out() }); }
   #tell(type, detail = { turns: this.#machine.turns, period: this.#machine.period }) { this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true })); }
   #fault(e) { this.dispatchEvent(new CustomEvent("fault", { detail: e, bubbles: true })); console.error(`<eigen-form>: ${e.message}`); }
-  #try(f) { try { f(); } catch (e) { this.#fault(e); } }
+  #try(f) { try { f(); return true; } catch (e) { this.#fault(e); return false; } }
 }
 if (globalThis.customElements && !customElements.get("eigen-form")) customElements.define("eigen-form", EigenForm);
