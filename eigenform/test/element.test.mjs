@@ -144,6 +144,29 @@ test("a turn that fails is a fault, with or without motion", () => {
   still = false;
 });
 
+test("a drawing or an out that fails is a fault too, and the form can be started again from there", () => {
+  const late = ["/", 1, ["-", 5, "n"]], turn = { n: ["min", 5, ["+", "n", 1]] };
+  for (const bad of [count({ turn, view: { box: [0, 0, 1, 1], marks: [{ mark: "circle", at: ["list", 0, 0], r: late }] } }), count({ turn, out: { a: { value: late } } })]) for (still of [false, true]) {
+    frames.length = 0; const el = put({}, formText("koch")); tick(3); el.log.length = 0;
+    for (const again of [() => { el.form = bad; }, () => el.restart()]) {
+      el.log.length = 0; again();
+      tick(9); assert.equal(el.log.filter((x) => x === "fault").length, 1); assert.equal(el.form.id, "count"); assert.match(el.innerHTML, /aria-label="Count"/);
+    }
+    let times = 0; el.addEventListener("fault", () => { times++; el.restart(); }); el.restart(); tick(200);
+    assert.ok(times > 3 && times <= 201, `${times}`); el.disconnectedCallback();
+  }
+  still = false;
+});
+
+test("a form put in place by a fault listener is drawn, also while paused", async () => {
+  for (still of [false, true]) {
+    frames.length = 0; const el = put({ src: "gone", paused: "" }); el.addEventListener("fault", () => { el.form = formText("koch"); });
+    loads.gone(null); await settle(); tick(3);
+    assert.match(el.innerHTML, /^<svg/); assert.equal(el.machine.turns, 0); assert.ok(!frames.some(Boolean)); el.disconnectedCallback();
+  }
+  still = false;
+});
+
 test("a param that was wrong can be put right, and a load can be called off", async () => {
   const el = put({ src: "knot" }); el.param("p", 9999); loads.knot(formText("torus-knot")); await settle();
   assert.deepEqual([el.form, el.log], [null, ["fault"]]);

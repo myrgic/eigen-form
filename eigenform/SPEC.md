@@ -85,7 +85,7 @@ Colours are names from the stage theme (`ink`, `on-floor`, `item`, `accent`, `ok
 
 A run is also a chain of blocks in the shape of a CogBlock, `{ v, seq, ts, from, type, payload, prev, hash }`, where `ts` is the turn and never the clock. The genesis is the hash of the form's own hash and its params. The blocks are `start`, `act` (what it was told), `tick` (the hash of the state after a turn) and `end`. The last hash is the run's **head**: the same form, params and ins give the same head in every language.
 
-Hashes are SHA-256 of canonical JSON (sorted keys, no spaces, numbers as JavaScript writes them; RFC 8785). A text with half a surrogate pair is refused. In a hash, a field stands as `{"field": [w, h, "<sha256 of its 32-bit floats, little-endian>"]}`.
+Hashes are SHA-256 of canonical JSON (sorted keys, no spaces, numbers as JavaScript writes them; RFC 8785). A text with half a surrogate pair is refused. In a hash, a field stands as `{"field": [w, h, "<sha256 of its 32-bit floats, little-endian>"]}`. There is no -0: it is hashed as 0, in a field too.
 
 ## Packs
 

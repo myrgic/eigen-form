@@ -35,7 +35,7 @@ export class EigenForm extends Base {
   static observedAttributes = ["paused", "src"];
   attributeChangedCallback(name) {
     if (name === "src") { this.#stale = this.hasAttribute("src"); this.#loading = null; if (this.#watch && this.#stale) this.#load(); }
-    else if (this.hasAttribute("paused")) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#last = 0; } else this.#go();
+    else if (this.hasAttribute("paused")) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#last = 0; if (this.#undrawn) this.#go(); } else this.#go();
   }
   connectedCallback() {
     dress(this.getRootNode?.());
@@ -75,11 +75,12 @@ export class EigenForm extends Base {
     const m = start(form, { params }), early = Object.entries(this.#early);
     this.#early = {};
     for (const [k, v] of early) this.#try(() => m.set(k, v));
-    m.out(); m.svg();
+    m.out(); const first = m.svg();
     this.#form = form; this.#params = given; this.#machine = m; this.#owed = 0; this.#last = 0;
     if (this.#telling) { this.#undrawn = true; this.#go(); return; } // a listener asked for this: the next frame goes on, or two could call each other for ever
     const fine = !this.#still() || this.#try(() => this.#finish(500));
-    this.#draw(); if (fine) this.#go();
+    try { this.#draw(); } catch (e) { this.innerHTML = first; this.#fault(e); return; } // only an ending can fail here: turn 0 was drawn above
+    if (fine) this.#go();
   }
   /** Starts again from turn 0. */
   restart() { if (this.#form) this.#begin(this.#form, this.#params); }
@@ -109,11 +110,13 @@ export class EigenForm extends Base {
   }
   #resting() { const m = this.#machine; return !m || ((m.done || m.end === "settled") && !m.news()); }
   #go() {
-    if (this.#frame || !this.isConnected || !this.#seen || this.hasAttribute("paused") || (!this.#undrawn && (this.#still() ? this.#ended() : this.#resting()))) return;
+    if (this.#frame || !this.isConnected) return;
+    if (!this.#undrawn && (!this.#seen || this.hasAttribute("paused") || (this.#still() ? this.#ended() : this.#resting()))) return;
     this.#frame = requestAnimationFrame((t) => this.#tick(t));
   }
   #tick(t) {
     this.#frame = 0;
+    if (this.hasAttribute("paused")) { this.#try(() => this.#draw()); return; }
     if (this.#still()) return this.#try(() => { this.#finish(24); if (this.#undrawn || this.#ended()) this.#draw(); this.#go(); });
     const asked = Number(this.getAttribute("rate")), rate = asked > 0 ? asked : this.#form.rate, dt = this.#last ? Math.min(0.1, (t - this.#last) / 1000) : 1 / rate;
     this.#last = t; this.#owed += dt * rate;
@@ -125,12 +128,16 @@ export class EigenForm extends Base {
       this.#go();
     });
   }
-  #draw() { const m = this.#machine; this.#undrawn = false; this.innerHTML = m.svg(); this.#tell("turn", { turns: m.turns, end: m.end, period: m.period, out: m.out() }); }
+  #draw() {
+    const m = this.#machine; this.#undrawn = false;
+    const svg = m.svg(), out = m.out(); this.innerHTML = svg;
+    this.#tell("turn", { turns: m.turns, end: m.end, period: m.period, out });
+  }
   #tell(type, detail = { turns: this.#machine.turns, period: this.#machine.period }) {
     const before = this.#telling; this.#telling = true;
     try { this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true })); } finally { this.#telling = before; }
   }
-  #fault(e) { this.dispatchEvent(new CustomEvent("fault", { detail: e, bubbles: true })); console.error(`<eigen-form>: ${e.message}`); }
+  #fault(e) { this.#tell("fault", e); console.error(`<eigen-form>: ${e.message}`); }
   #try(f) { try { f(); return true; } catch (e) { this.#fault(e); return false; } }
 }
 if (globalThis.customElements && !customElements.get("eigen-form")) customElements.define("eigen-form", EigenForm);

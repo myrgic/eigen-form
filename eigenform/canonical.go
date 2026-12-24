@@ -188,6 +188,9 @@ func (f *Field) At(x, y float64) float64 {
 func (f *Field) bytes() []byte {
 	b := make([]byte, 4*len(f.Data))
 	for i, v := range f.Data {
+		if v == 0 {
+			v = 0 // -0 is 0 here too
+		}
 		binary.LittleEndian.PutUint32(b[4*i:], math.Float32bits(v))
 	}
 	return b

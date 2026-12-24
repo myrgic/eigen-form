@@ -476,7 +476,7 @@ function write(v) {
 }
 const digest = (v) => sha256(utf8(canonical(v)));
 const enc = new TextEncoder(), utf8 = (s) => enc.encode(s);
-function bytesOf(f) { const o = new Uint8Array(f.data.length * 4), d = new DataView(o.buffer); for (let i = 0; i < f.data.length; i++) d.setFloat32(i * 4, f.data[i], true); return o; }
+function bytesOf(f) { const o = new Uint8Array(f.data.length * 4), d = new DataView(o.buffer); for (let i = 0; i < f.data.length; i++) d.setFloat32(i * 4, f.data[i] + 0, true); return o; } // -0 is 0 here too
 
 const K = new Uint32Array(64), H0 = new Uint32Array(8);
 { // The first 32 bits of the fractional parts of the cube and square roots of the first 64 primes, worked out in whole numbers.

@@ -71,6 +71,7 @@ const FORMS = [
   tiny({ state: { n: 0, s: ["let", "t", twice(19, ["str", "x"], ["join", "a", "a"]), ["join", "t", "t"]] }, turn: { s: ["join", ...Array(9000).fill("s")] } }), tiny({ turn: { n: ["join", ["str", "a"], true] } }),
   tiny({ in: { a: { type: "number", prereg: 0 } } }), tiny({ in: { a: { type: "number", options: [] } } }), tiny({ in: { a: { type: "number", label: "A", group: "g", step: 1, unit: "s", scale: "linear" } } }),
   // There is no -0.
+  tiny({ state: { n: 0, c: 0, f: ["grid", "x", "y", 1, 1, 0] }, turn: { n: ["*", -1, "n"], c: ["mod", ["+", "c", 1], 3], f: ["grid", "x", "y", 1, 1, "n"] } }), tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 0] }, turn: { f: ["grid", "x", "y", 1, 1, ["-", 0]], n: ["*", -1, "n"] } }), tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, ["*", -1, 0]] } }),
   tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 0] } }), tiny({ params: { p: { ...num, prereg: 0 } }, turn: { n: ["str", "x"] } }),
 ].map((f) => JSON.stringify(f)).concat([
   JSON.stringify(tiny()).replace('"Tiny"', '"\\ud800"'), JSON.stringify(tiny()).replace('"Tiny"', '"\\ud83d\\ude00 \\\\ud800"'), JSON.stringify(tiny()).replace('"n",1', '"n",1e999'), "{", "[]", "1", "\ufeff" + JSON.stringify(tiny()), JSON.stringify(tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 7] } })).replace("7]", "-0]"), JSON.stringify(tiny({ params: { p: num }, state: { n: 0, f: ["grid", "x", "y", 1, 1, "p"] } })).replace('"default":1', '"default":-0'),
