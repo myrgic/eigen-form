@@ -111,7 +111,7 @@ const PLAIN = {
   at: [2, 2, ([l, i]) => l[index(need(l, "list", "at"), i, "at")]],
   set: [3, 3, ([l, i, v], m) => { index(need(l, "list", "set"), i, "set"); m.spend(l.length); const c = l.slice(); c[i] = v; return c; }],
   range: [1, 1, ([n], m) => { m.spend(size(n, "range")); return Array.from({ length: n }, (_, i) => i); }],
-  flat: [1, 1, ([l], m) => { let n = 0; for (const p of need(l, "list", "flat")) n += need(p, "list", "flat").length; m.spend(n); return l.flat(1); }],
+  flat: [1, 1, ([l], m) => { let n = 0; m.spend(need(l, "list", "flat").length); for (const p of l) n += need(p, "list", "flat").length; m.spend(n); return l.flat(1); }],
   join: [1, many, (a, m) => { const t = a.map((v) => typeof v === "number" ? canonical(v) : need(v, "string", "join")); m.spend(t.reduce((n, s) => n + s.length, 0)); return t.join(""); }],
   get: [3, 3, ([f, x, y]) => need(f, "field", "get").at(Math.floor(num(x, "get")), Math.floor(num(y, "get")))],
   size: [1, 1, ([f]) => { need(f, "field", "size"); return [f.w, f.h]; }],
@@ -321,7 +321,7 @@ export function start(form, { params = {}, room } = {}) {
   };
   for (const k of Object.keys(params)) if (!Object.hasOwn(form.params, k)) fail("name", `there is no param ${k}`);
   for (const [k, d] of entries(form.params)) {
-    m.params[k] = checkValue(d, params[k] !== undefined ? params[k] : d.prereg ?? d.default, `param ${k}`);
+    m.params[k] = checkValue(d, Object.hasOwn(params, k) && params[k] !== undefined ? params[k] : d.prereg ?? d.default, `param ${k}`);
     if (d.prereg !== undefined && m.params[k] !== d.prereg) fail("range", `param ${k} is fixed at ${d.prereg}`);
   }
   for (const [k, d] of entries(form.inputs)) m.in[k] = checkValue(d, restOf(d), `in ${k}`);
@@ -500,7 +500,7 @@ export function sha256(bytes) {
 
 /** Evaluates one expression by itself, for the shared cases in vectors.json. */
 export function evaluate(e) {
-  weigh(e); depth(e, {});
+  weigh(e); depth(e, Object.create(null));
   const slots = { n: 0 }, f = compile(e, Object.create(null), slots), m = { slot: [], has: [], known: [], left: WORK, spend(n) { if ((m.left -= n) < 0) fail("work", "too much work"); } };
   const value = f(m); return { value, work: WORK - m.left };
 }

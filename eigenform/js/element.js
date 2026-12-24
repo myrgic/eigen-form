@@ -18,6 +18,9 @@ import { read, start } from "./eigenform.js";
 
 /** These say something else about an element already, so a param with such a name is only set with param(). */
 const TAKEN = ["src", "rate", "paused", "style", "class", "id", "title", "lang", "dir", "hidden", "slot", "part", "role", "is", "tabindex"];
+/** A block unless the page says otherwise: :where() gives way to any rule of the page's own. */
+let block = null;
+const sheet = () => { if (!block) { block = new CSSStyleSheet(); block.replaceSync(":where(eigen-form:not([hidden])) { display: block; }"); } return block; };
 const Base = globalThis.HTMLElement || class {};
 export class EigenForm extends Base {
   #form = null; #machine = null; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null;
@@ -28,7 +31,8 @@ export class EigenForm extends Base {
     else if (this.hasAttribute("paused")) { cancelAnimationFrame(this.#frame); this.#frame = 0; this.#last = 0; } else this.#go();
   }
   connectedCallback() {
-    if (!this.style.display) this.style.display = "block";
+    const root = this.getRootNode?.();
+    if (root?.adoptedStyleSheets && !root.adoptedStyleSheets.includes(sheet())) root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet()];
     this.#watch = new IntersectionObserver((l) => { this.#seen = l.at(-1).isIntersecting; this.#go(); });
     this.#watch.observe(this);
     if (Object.hasOwn(this, "form")) { const early = this.form; delete this.form; this.#try(() => { this.form = early; }); } // set before this script was here

@@ -15,11 +15,15 @@ import (
 	"fmt"
 	"html"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/myrgic/eigen-form/eigenform"
 )
+
+// taken are the attributes that <eigen-form> does not read a param from; see js/element.js.
+var taken = strings.Fields("src rate paused style class id title lang dir hidden slot part role is tabindex")
 
 func main() {
 	if err := do(os.Args[1:]); err != nil {
@@ -68,6 +72,9 @@ func do(a []string) error {
 		src, _ := json.Marshal(f.Source) // json.Marshal writes < as \u003c, so the form cannot close the script
 		attrs := ""
 		for k, v := range o.Params {
+			if slices.Contains(taken, strings.ToLower(k)) {
+				return fmt.Errorf("HTML uses the name %s already: leave it out here, and set it in the page with el.param(%q, ...)", k, k)
+			}
 			attrs += fmt.Sprintf(` %s="%s"`, strings.ToLower(k), html.EscapeString(text(v)))
 		}
 		fmt.Printf("<!DOCTYPE html>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">\n<script type=\"module\" src=\"element.js\"></script>\n<eigen-form%s>%s<script type=\"application/json\">%s</script></eigen-form>\n", attrs, r.SVG, src)

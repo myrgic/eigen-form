@@ -131,6 +131,9 @@ test("a pack is held to its manifest", async () => {
   const deflateRaw = (b) => zlib.deflateRawSync(b), { bytes } = await packForms([formText("koch")], { deflateRaw });
   const end = bytes.length - 22, fewer = bytes.slice(); fewer[end + 8]--; fewer[end + 10]--;
   await assert.rejects(unpackForms(fewer), { code: "shape" }, "a file that the end does not count");
+  const small = (i) => ({ ...tiny(), id: `f${i}` }), many = (n) => packForms(Array.from({ length: n }, (_, i) => small(i)), { deflateRaw });
+  assert.equal((await unpackForms((await many(510)).bytes)).size, 510); await assert.rejects(many(511), { code: "range" });
+  for (let i = 0; i < bytes.length; i += 7) { const cut = bytes.slice(); cut[i] ^= 0xff; await unpackForms(cut).catch((e) => assert.ok(e instanceof FormError, `${i}: ${e.stack}`)); }
   for (const b of [new Uint8Array(0), new Uint8Array(30), bytes.slice(1), bytes.slice(0, -1)]) await assert.rejects(unpackForms(b), { code: "shape" });
 });
 

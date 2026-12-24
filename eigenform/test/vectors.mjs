@@ -64,6 +64,8 @@ const FORMS = [
   // Long drawings and long numbers.
   tiny(draw({ mark: "field", each: ["i", ["range", 5]], field: ["grid", "x", "y", 700, 700, ["mod", ["+", "x", "y"], 2]], high: 1 })), tiny({ view: { box: [1e299, 1e299, 1e299, 1e299], marks: [{ mark: "field", field: ["grid", "x", "y", 200, 200, ["chance", "x", "y"]], high: 1 }] } }),
   tiny({ with: [["l", ["map", "i", ["range", 2000], ["/", "i", 7]]]], turn: { n: ["map", "i", ["range", 2400], "l"] } }), tiny(draw({ mark: "path", points: ["map", "i", ["range", 99999], ["list", 1e299, -1e299]] })),
+  tiny({ with: [["l", ["map", "i", ["range", 1000000], ["list"]]]], turn: { n: ["fold", "a", "i", ["range", 500000], 0, ["len", ["flat", "l"]]] } }),
+  ...["constructor", "toString", "valueOf", "hasOwnProperty"].map((k) => tiny({ params: { [k]: num }, in: { isPrototypeOf: { type: "number", default: 2 } }, state: { n: 0, propertyIsEnumerable: k }, turn: { n: ["+", k, "isPrototypeOf", "propertyIsEnumerable"] } })),
   // There is no -0.
   tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 0] } }), tiny({ params: { p: { ...num, prereg: 0 } }, turn: { n: ["str", "x"] } }),
 ].map((f) => JSON.stringify(f)).concat([

@@ -12,6 +12,7 @@ const LOCAL = 0x04034b50, CENTRAL = 0x02014b50, END = 0x06054b50, DAY = 33; // D
 const FILES = 512, ONE = 4 * 2 ** 20, ALL = 16 * 2 ** 20;
 const fail = (message, code = "shape") => { throw new FormError(code, message); };
 
+const text = (b) => { try { return dec.decode(b); } catch { return fail("a text in the pack is damaged"); } };
 const CRC = Uint32Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1; return n; });
 const crc32 = (b) => { let c = -1; for (const x of b) c = CRC[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
 
@@ -53,7 +54,7 @@ function unzip(b) {
   if (count > FILES) fail(`a pack holds at most ${FILES} files`, "range");
   for (let i = 0; i < count; i++) {
     if (o + 46 > e || v.getUint32(o, true) !== CENTRAL || o + 46 + v.getUint16(o + 28, true) > e) fail("the pack is damaged");
-    const method = v.getUint16(o + 10, true), crc = v.getUint32(o + 16, true), packed = v.getUint32(o + 20, true), size = v.getUint32(o + 24, true), at = v.getUint32(o + 42, true), name = dec.decode(b.subarray(o + 46, o + 46 + v.getUint16(o + 28, true)));
+    const method = v.getUint16(o + 10, true), crc = v.getUint32(o + 16, true), packed = v.getUint32(o + 20, true), size = v.getUint32(o + 24, true), at = v.getUint32(o + 42, true), name = text(b.subarray(o + 46, o + 46 + v.getUint16(o + 28, true)));
     if (files.has(name)) fail(`two files are called ${name}`);
     if (size > ONE || (all += size) > ALL) fail("the pack is too large", "range");
     files.set(name, { size, read: async () => {
@@ -83,16 +84,18 @@ export async function packForms(forms, { name = "eigenform-library", version = "
   }
   const members = [...files].sort(([a], [b]) => (a < b ? -1 : 1));
   const manifest = { apiVersion: "pack.monengine/v1", kind: "Pack", name, version, type: "library", engine: ">=0.1.0", description, files: members.map(([path, b]) => ({ path, mediaType: "application/json", bytes: b.length, sha256: sha256(b) })) };
-  const bytes = await zip([["mimetype", enc.encode(MIME)], ["pack.json", enc.encode(JSON.stringify(tidy(manifest), null, 2) + "\n")], ...members], deflateRaw);
+  const all = [["mimetype", enc.encode(MIME)], ["pack.json", enc.encode(JSON.stringify(tidy(manifest), null, 2) + "\n")], ...members];
+  if (all.length > FILES || all.some(([, b]) => b.length > ONE) || all.reduce((n, [, b]) => n + b.length, 0) > ALL) fail("that is more than a pack holds", "range"); // a reader would refuse it
+  const bytes = await zip(all, deflateRaw);
   return { bytes, manifest };
 }
 
 /** The forms in a pack, checked: Map of id -> form. Each has to have the size and the hash that the manifest gives for it. */
 export async function unpackForms(bytes) {
   const files = unzip(bytes), forms = new Map(), listed = new Set(["mimetype", "pack.json"]);
-  const text = async (name) => files.has(name) ? dec.decode(await files.get(name).read()) : fail(`the pack has no ${name}`);
-  if ((await text("mimetype")).trim() !== MIME) fail("this is not a .mon pack");
-  let manifest; try { manifest = JSON.parse(await text("pack.json")); } catch (x) { if (x instanceof FormError) throw x; fail("the manifest is not JSON"); }
+  const textOf = async (name) => files.has(name) ? text(await files.get(name).read()) : fail(`the pack has no ${name}`);
+  if ((await textOf("mimetype")).trim() !== MIME) fail("this is not a .mon pack");
+  let manifest; try { manifest = JSON.parse(await textOf("pack.json")); } catch (x) { if (x instanceof FormError) throw x; fail("the manifest is not JSON"); }
   if (manifest?.apiVersion !== "pack.monengine/v1" || manifest.kind !== "Pack" || !Array.isArray(manifest.files)) fail("the manifest is not pack.monengine/v1");
   for (const f of manifest.files) {
     if (typeof f?.path !== "string" || listed.has(f.path) || !files.has(f.path)) fail("the manifest lists a file twice, or one that is not there");
@@ -100,7 +103,7 @@ export async function unpackForms(bytes) {
     const id = PLACE.exec(f.path)?.[1]; if (!id) continue;
     const data = await files.get(f.path).read();
     if (data.length !== f.bytes || sha256(data) !== f.sha256) fail(`${f.path} does not match the manifest`);
-    const form = read(dec.decode(data));
+    const form = read(text(data));
     if (form.id !== id) fail(`${f.path} holds a form called ${form.id}`, "name");
     forms.set(id, form);
   }

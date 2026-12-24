@@ -223,6 +223,7 @@ var plain = map[string]word{
 	}},
 	"flat": {1, 1, func(a []any, m *Machine) any {
 		l, n := need[[]any](a[0], "flat"), 0
+		m.spend(len(l))
 		for _, p := range l {
 			n += len(need[[]any](p, "flat"))
 		}
