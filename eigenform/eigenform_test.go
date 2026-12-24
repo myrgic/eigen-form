@@ -97,6 +97,19 @@ func packed(t *testing.T, manifest string, more ...string) []byte {
 	return b.Bytes()
 }
 
+func TestPreregIsFixed(t *testing.T) {
+	f, err := Read([]byte(`{"apiVersion":"eigenform/v1","kind":"Form","id":"a","title":"A","room":2,"state":{},"turn":{},"params":{"p":{"type":"number","min":0,"max":9,"prereg":3}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for v, want := range map[any]string{3: "", 4: "range", "x": "type"} {
+		_, err := f.Start(map[string]any{"p": v})
+		if e, _ := err.(*Error); (e == nil) != (want == "") || e != nil && e.Code != want {
+			t.Errorf("%v: %v, want %q", v, err, want)
+		}
+	}
+}
+
 func TestPacksAreHeldToTheirManifest(t *testing.T) {
 	text, _ := library.ReadFile("forms/koch.form.json")
 	const path = "forms/koch.form.json"
@@ -116,6 +129,8 @@ func TestPacksAreHeldToTheirManifest(t *testing.T) {
 		"not there":      packed(t, list(good)),
 		"not listed":     packed(t, list(good), path, string(text), "more.json", "{}"),
 		"another hash":   packed(t, list(entry(strings.Repeat("0", 64))), path, string(text)),
+		"another case":   packed(t, strings.Replace(list(good), "files", "Files", 1), path, string(text)),
+		"itself listed":  packed(t, list(good, `{"path":"mimetype"}`), path, string(text)),
 		"too large":      packed(t, list(good), path, string(text)+strings.Repeat(" ", 4<<20)),
 		"not a pack":     packed(t, "{}"),
 		"nothing at all": nil,

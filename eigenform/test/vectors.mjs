@@ -59,8 +59,15 @@ const FORMS = [
   tiny({ in: { p: { type: "number", min: "5" } } }), tiny({ in: { p: { type: "number", max: null, default: 1 } } }), tiny({ in: { p: { type: "number", min: 5 } } }), tiny({ in: { p: { type: "text" } } }),
   tiny(draw({ mark: ["circle"], at, r: 1 })), tiny(draw({ mark: "circle", at, r: 1, fill: ["ink"] })), tiny(draw({ mark: "circle", at, r: 1, fill: "constructor" })), tiny(draw({ mark: "path", points: ["list"], close: 1 })), tiny(draw({ mark: "text", at, text: 1, anchor: "left" })),
   tiny(draw({ mark: "circle", at, r: ["/", 1, 0] })), tiny(draw({ mark: "path", points: ["list", 1], width: ["/", 1, 0] })), tiny(draw({ mark: "circle", at, r: 1e307 }, { mark: "circle", at: 1, r: 1 })), tiny(draw({ mark: "circle", at, r: 2, fill: "ink" })),
+  tiny(draw({ mark: "path", points: ["list"], stroke: "ink", width: 1e307 })), tiny(draw({ mark: "path", points: ["list"], tone: 1e307 })), tiny(draw({ mark: "path", points: ["list"], width: 1e307 })), tiny({ view: { box: [1e307, 0, 1, 1], marks: [{ mark: "circle", at: 1, r: 1 }] } }),
+  ...["stroke", "width", "tone"].map((k) => tiny(draw({ mark: "field", field: ["grid", "x", "y", 2, 2, 1], high: 1, [k]: k === "stroke" ? "ink" : 1 }))),
+  // Long drawings and long numbers.
+  tiny(draw({ mark: "field", each: ["i", ["range", 5]], field: ["grid", "x", "y", 700, 700, ["mod", ["+", "x", "y"], 2]], high: 1 })), tiny({ view: { box: [1e299, 1e299, 1e299, 1e299], marks: [{ mark: "field", field: ["grid", "x", "y", 200, 200, ["chance", "x", "y"]], high: 1 }] } }),
+  tiny({ with: [["l", ["map", "i", ["range", 2000], ["/", "i", 7]]]], turn: { n: ["map", "i", ["range", 2400], "l"] } }), tiny(draw({ mark: "path", points: ["map", "i", ["range", 99999], ["list", 1e299, -1e299]] })),
+  // There is no -0.
+  tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 0] } }), tiny({ params: { p: { ...num, prereg: 0 } }, turn: { n: ["str", "x"] } }),
 ].map((f) => JSON.stringify(f)).concat([
-  JSON.stringify(tiny()).replace('"Tiny"', '"\\ud800"'), JSON.stringify(tiny()).replace('"Tiny"', '"\\ud83d\\ude00 \\\\ud800"'), JSON.stringify(tiny()).replace('"n",1', '"n",1e999'), "{", "[]", "1",
+  JSON.stringify(tiny()).replace('"Tiny"', '"\\ud800"'), JSON.stringify(tiny()).replace('"Tiny"', '"\\ud83d\\ude00 \\\\ud800"'), JSON.stringify(tiny()).replace('"n",1', '"n",1e999'), "{", "[]", "1", "\ufeff" + JSON.stringify(tiny()), JSON.stringify(tiny({ state: { n: 0, f: ["grid", "x", "y", 1, 1, 7] } })).replace("7]", "-0]"), JSON.stringify(tiny({ params: { p: num }, state: { n: 0, f: ["grid", "x", "y", 1, 1, "p"] } })).replace('"default":1', '"default":-0'),
 ]);
 export function work() {
   return {

@@ -13,6 +13,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"html"
 	"os"
 	"strconv"
 	"strings"
@@ -49,7 +50,7 @@ func do(a []string) error {
 		fmt.Println(f.ID, "is a form.", f.Digest)
 		return nil
 	}
-	o, err := options(a[2:])
+	o, err := options(f, a[2:])
 	if err != nil {
 		return err
 	}
@@ -67,7 +68,7 @@ func do(a []string) error {
 		src, _ := json.Marshal(f.Source) // json.Marshal writes < as \u003c, so the form cannot close the script
 		attrs := ""
 		for k, v := range o.Params {
-			attrs += fmt.Sprintf(" %s=%q", strings.ToLower(k), strings.Trim(eigenform.Canonical(v), `"`))
+			attrs += fmt.Sprintf(` %s="%s"`, strings.ToLower(k), html.EscapeString(text(v)))
 		}
 		fmt.Printf("<!DOCTYPE html>\n<meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width\">\n<script type=\"module\" src=\"element.js\"></script>\n<eigen-form%s>%s<script type=\"application/json\">%s</script></eigen-form>\n", attrs, r.SVG, src)
 	default:
@@ -101,7 +102,15 @@ func open(name string) (*eigenform.Form, error) {
 	return eigenform.Library(name)
 }
 
-func options(a []string) (o eigenform.Options, err error) {
+// text is a value as an attribute holds it.
+func text(v any) string {
+	if s, ok := v.(string); ok {
+		return s
+	}
+	return eigenform.Canonical(v)
+}
+
+func options(f *eigenform.Form, a []string) (o eigenform.Options, err error) {
 	o.Params = map[string]any{}
 	for _, s := range a {
 		k, text, ok := strings.Cut(s, "=")
@@ -109,6 +118,10 @@ func options(a []string) (o eigenform.Options, err error) {
 			return o, fmt.Errorf("%s: write name=value", s)
 		}
 		var v any = text
+		if f.Params[k].Type == "select" {
+			o.Params[k] = text
+			continue
+		}
 		if n, err := strconv.ParseFloat(text, 64); err == nil {
 			v = n
 		} else if text == "true" || text == "false" {

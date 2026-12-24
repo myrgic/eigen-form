@@ -59,13 +59,13 @@ A number, `true` or `false` is itself. A text is a name. Anything else is a list
 
 **Work.** Every expression costs 1 each time it is worked out. `range`, `set`, `flat`, `relax`, `deposit` and `total` also pay for the items they touch, `join` and `=` for the characters of a text (in UTF-16 units), and a drawing for each point, character and place in a field. A turn, a `same`, an `out` or a drawing may cost 5,000,000, and more is an error.
 
-**Weight.** Lists can share their parts, so a value that is cheap to make can be endless to write out. Before a value is hashed or offered, it is weighed: 1 for every item as often as it is seen, and more for its characters and places. It may weigh 5,000,000 and nest 256 deep.
+**Weight.** Lists can share their parts, so a value that is cheap to make can be endless to write out. Before a value is hashed or offered, it is weighed, every part as often as it is seen: a number 8, a text 1 and its characters, a field 1 and its places, anything else 1. It may weigh 5,000,000 and nest 256 deep. A drawing may write 5,000,000 characters.
 
 **Depth.** An expression may nest 256 deep, counted on through the working names it uses.
 
-These limits hold for each turn. A stranger's form can still take many slow turns, so a host that runs one should take the turns itself (`start` and `step`) and stop when it has seen enough.
+**What a host owes a stranger's form.** These limits make every turn and every drawing end. They do not make them quick: a form made to be slow can take a second or two for one turn, and can do that for every turn of its room. A host that runs such a form should take the turns itself (`start` and `step`), stop when it has seen enough, and keep it off a thread that people are waiting for, for example in a worker. `<eigen-form>` runs on the page's own thread, so give it forms you trust.
 
-**Errors** have a code: `shape`, `name`, `arity`, `type`, `number`, `range`, `work`.
+**Errors** have a code: `shape`, `name`, `arity`, `type`, `number`, `range`, `work`. A form with more than one fault is refused everywhere, but which fault is told first can differ. An object must not have the same key twice; readers may differ on one that does.
 
 ## Numbers
 
@@ -77,7 +77,7 @@ Implementations agree to the last bit. Add, multiply, divide and square root are
 
 ## Drawing
 
-`box` is `[x, y, width, height]`. Each mark is one of `path` (`points`, `close`), `circle` (`at`, `r`), `box` (`at`, `size`, `corner`), `text` (`at`, `text`, `size`, `anchor`) or `field` (`field`, `low`, `high`), which fills the box in 12 steps. Any mark may have `fill`, `stroke`, `width`, `tone` (opacity), `when`, and `each: [name, list]` to repeat it. Apart from `fill`, `stroke`, `close` and `anchor`, all of these are expressions.
+`box` is `[x, y, width, height]`. Each mark is one of `path` (`points`, `close`), `circle` (`at`, `r`), `box` (`at`, `size`, `corner`), `text` (`at`, `text`, `size`, `anchor`) or `field` (`field`, `low`, `high`), which fills the box in 12 steps. Any mark may have `fill` and `when`, any but `field` also `stroke`, `width` and `tone` (opacity), and all may have `each: [name, list]` to be repeated. Apart from `fill`, `stroke`, `close` and `anchor`, all of these are expressions.
 
 Colours are names from the stage theme (`ink`, `on-floor`, `item`, `accent`, `ok`, `s1` to `s6` and the rest), never values. They become `var(--su-…)`, so a form takes the look of the page around it. Numbers in the SVG are rounded to 2 places.
 

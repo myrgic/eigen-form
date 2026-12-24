@@ -1,11 +1,12 @@
 /**
  * pack.js: many forms in one .mon file, MonEngine's pack container (pack.monengine/v1): a zip that gives the same bytes
  * for the same files, with a stored `mimetype` first, then `pack.json` with the size and SHA-256 of every file.
- * A form is data with no code in it, and what it may cost is bounded, so a pack from a stranger can be read.
+ * A form is data with no code in it, and every turn of it has an end, so nothing in a stranger's pack can act on its reader. It can
+ * still be slow: see "What a host owes a stranger's form" in SPEC.md.
  */
 import { read, sha256, FormError } from "./eigenform.js";
 
-const PLACE = /^forms\/([a-z0-9-]+)\.form\.json$/, MIME = "application/vnd.monengine.pack", enc = new TextEncoder(), dec = new TextDecoder("utf-8", { fatal: true });
+const PLACE = /^forms\/([a-z0-9-]+)\.form\.json$/, MIME = "application/vnd.monengine.pack", enc = new TextEncoder(), dec = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const LOCAL = 0x04034b50, CENTRAL = 0x02014b50, END = 0x06054b50, DAY = 33; // DAY is 1 January 1980: no pack says when it was made
 /** What a reader takes from an unknown hand: files in a pack, bytes in one, and bytes in all. */
 const FILES = 512, ONE = 4 * 2 ** 20, ALL = 16 * 2 ** 20;
@@ -65,6 +66,7 @@ function unzip(b) {
     } });
     o += 46 + v.getUint16(o + 28, true) + v.getUint16(o + 30, true) + v.getUint16(o + 32, true);
   }
+  if (o !== e) fail("the pack is damaged"); // files that the end does not count
   return files;
 }
 
@@ -87,7 +89,7 @@ export async function packForms(forms, { name = "eigenform-library", version = "
 
 /** The forms in a pack, checked: Map of id -> form. Each has to have the size and the hash that the manifest gives for it. */
 export async function unpackForms(bytes) {
-  const files = unzip(bytes), forms = new Map(), listed = new Set();
+  const files = unzip(bytes), forms = new Map(), listed = new Set(["mimetype", "pack.json"]);
   const text = async (name) => files.has(name) ? dec.decode(await files.get(name).read()) : fail(`the pack has no ${name}`);
   if ((await text("mimetype")).trim() !== MIME) fail("this is not a .mon pack");
   let manifest; try { manifest = JSON.parse(await text("pack.json")); } catch (x) { if (x instanceof FormError) throw x; fail("the manifest is not JSON"); }
@@ -102,6 +104,6 @@ export async function unpackForms(bytes) {
     if (form.id !== id) fail(`${f.path} holds a form called ${form.id}`, "name");
     forms.set(id, form);
   }
-  for (const name of files.keys()) if (name !== "mimetype" && name !== "pack.json" && !listed.has(name)) fail(`the pack holds ${name} but does not list it`);
+  for (const name of files.keys()) if (!listed.has(name)) fail(`the pack holds ${name} but does not list it`);
   return forms;
 }

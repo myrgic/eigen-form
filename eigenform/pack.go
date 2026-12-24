@@ -49,42 +49,39 @@ func ReadPack(pack []byte) (map[string]*Form, error) {
 	if err != nil {
 		return nil, err
 	}
-	var manifest struct {
-		APIVersion, Kind string
-		Files            []struct {
-			Path, SHA256 string
-			Bytes        int
-		}
-	}
+	var manifest map[string]any // and not a struct, which would take "Files" for "files"
 	if err := json.Unmarshal(text, &manifest); err != nil {
 		return nil, err
 	}
-	if manifest.APIVersion != "pack.monengine/v1" || manifest.Kind != "Pack" {
+	files, ok := manifest["files"].([]any)
+	if manifest["apiVersion"] != "pack.monengine/v1" || manifest["kind"] != "Pack" || !ok {
 		return nil, &Error{"shape", "the manifest is not pack.monengine/v1"}
 	}
 	forms, listed := map[string]*Form{}, map[string]bool{"mimetype": true, "pack.json": true}
-	for _, f := range manifest.Files {
-		if listed[f.Path] || held[f.Path] == nil {
+	for _, x := range files {
+		f, _ := x.(map[string]any)
+		path, _ := f["path"].(string)
+		if listed[path] || held[path] == nil {
 			return nil, &Error{"shape", "the manifest lists a file twice, or one that is not there"}
 		}
-		listed[f.Path] = true
-		id := inPack.FindStringSubmatch(f.Path)
+		listed[path] = true
+		id := inPack.FindStringSubmatch(path)
 		if id == nil {
 			continue
 		}
-		b, err := read(f.Path)
+		b, err := read(path)
 		if err != nil {
 			return nil, err
 		}
-		if len(b) != f.Bytes || hashHex(b) != f.SHA256 {
-			return nil, &Error{"shape", f.Path + " does not match the manifest"}
+		if f["bytes"] != float64(len(b)) || f["sha256"] != hashHex(b) {
+			return nil, &Error{"shape", path + " does not match the manifest"}
 		}
 		form, err := Read(b)
 		if err != nil {
 			return nil, err
 		}
 		if form.ID != id[1] {
-			return nil, &Error{"name", f.Path + " holds a form called " + form.ID}
+			return nil, &Error{"name", path + " holds a form called " + form.ID}
 		}
 		forms[form.ID] = form
 	}

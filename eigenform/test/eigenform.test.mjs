@@ -126,3 +126,17 @@ test("a form that was read is a copy, and only a real one is taken as read", () 
   assert.deepEqual(Object.keys(form("latch").inputs), ["wake", "sleep"], "names stay in the order the form gives them");
   assert.equal(code(() => read({ ...tiny(), digest: "x" })), "shape");
 });
+
+test("a pack is held to its manifest", async () => {
+  const deflateRaw = (b) => zlib.deflateRawSync(b), { bytes } = await packForms([formText("koch")], { deflateRaw });
+  const end = bytes.length - 22, fewer = bytes.slice(); fewer[end + 8]--; fewer[end + 10]--;
+  await assert.rejects(unpackForms(fewer), { code: "shape" }, "a file that the end does not count");
+  for (const b of [new Uint8Array(0), new Uint8Array(30), bytes.slice(1), bytes.slice(0, -1)]) await assert.rejects(unpackForms(b), { code: "shape" });
+});
+
+test("a prereg param is fixed, and -0 is 0 wherever a form comes from", () => {
+  const f = read(tiny({ params: { p: { type: "number", min: 0, max: 9, prereg: 3 } } })), go = (p) => code(() => start(f, { params: { p } }));
+  assert.deepEqual([go(3), go(undefined), go(4), go("x")], [null, null, "range", "type"]);
+  const zero = (z) => ({ ...tiny(), state: { n: 0, f: ["grid", "x", "y", 1, 1, z] } });
+  assert.equal(run(read(zero(-0))).head, run(read(JSON.stringify(zero(0)))).head);
+});

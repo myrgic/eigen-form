@@ -358,7 +358,12 @@ func node(f code) code {
 
 func compile(e any, names *scope, slots *int) code {
 	switch e := e.(type) {
-	case float64, bool:
+	case float64:
+		if e == 0 {
+			e = 0 // -0 is written 0, so it is 0
+		}
+		return node(func(*Machine) any { return e })
+	case bool:
 		return node(func(*Machine) any { return e })
 	case string:
 		f := names.find(e)

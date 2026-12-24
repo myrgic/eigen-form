@@ -88,7 +88,7 @@ func (f *Form) Start(params map[string]any) (m *Machine, err error) {
 		m.Params[k] = v
 	}
 	for k, d := range f.In {
-		m.In[k] = d.rest()
+		m.In[k] = d.check(d.rest(), "in "+k)
 	}
 	m.Genesis = digest(map[string]any{"form": f.Digest, "params": m.Params})
 	m.Head = m.Genesis
@@ -173,7 +173,10 @@ func (m *Machine) Step() (err error) {
 		}
 	}
 	m.key = k
-	m.append("form", "tick", map[string]any{"state": digest(m.State)})
+	if m.Form.same != nil {
+		k = digest(m.State)
+	} // else it is k already: what settled is the same state
+	m.append("form", "tick", map[string]any{"state": k})
 	return nil
 }
 

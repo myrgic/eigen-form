@@ -79,6 +79,7 @@ type Form struct {
 var keys = strings.Fields("apiVersion kind id title idea family params in state with turn same room rate out view")
 var must = map[string][]string{"path": {"points"}, "circle": {"at", "r"}, "box": {"at", "size"}, "text": {"at", "text"}, "field": {"field", "high"}}
 var may = map[string][]string{"path": {"close"}, "box": {"corner"}, "text": {"size", "anchor"}, "field": {"low"}}
+var notOnField = strings.Fields("stroke width tone")
 var common = strings.Fields("mark each when fill stroke width tone")
 var worked = strings.Fields("when points at r size corner text field low high width tone")
 var isID = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -160,6 +161,9 @@ func (d Def) check(v any, what string) any {
 		}
 		if d.Min != nil && n < *d.Min || d.Max != nil && n > *d.Max {
 			fail("range", "%s is out of its range", what)
+		}
+		if n == 0 {
+			return 0.0 // and not -0
 		}
 	case "boolean", "pulse":
 		if _, ok := v.(bool); !ok {
@@ -384,7 +388,7 @@ func (f *Form) readView(v map[string]any, names *scope, build func(any, *scope) 
 			}
 		}
 		for p := range k {
-			if !has(common, p) && !has(must[kind], p) && !has(may[kind], p) {
+			if kind == "field" && has(notOnField, p) || !has(common, p) && !has(must[kind], p) && !has(may[kind], p) {
 				fail("shape", "%s has no %s", kind, p)
 			}
 		}

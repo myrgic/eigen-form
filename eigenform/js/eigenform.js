@@ -160,7 +160,8 @@ function depth(e, known, at = 0) {
 function compile(e, names, slots) {
   const node = (f) => (m) => { if (--m.left < 0) fail("work", "one turn takes too much work"); return f(m); };
   const sub = (x, more) => compile(x, more || names, slots);
-  if (typeof e === "number" || typeof e === "boolean") return node(() => e);
+  if (typeof e === "number") { const v = e + 0; return node(() => v); } // -0 is written 0, so it is 0
+  if (typeof e === "boolean") return node(() => e);
   if (typeof e === "string") return e in names ? node(names[e]) : fail("name", `nothing here is called "${e}"`);
   if (!Array.isArray(e) || typeof e[0] !== "string") return fail("shape", "an expression is a number, true, false, a name, or a list that starts with a word");
   const [op, ...a] = e, count = (lo, hi) => { if (a.length < lo || a.length > hi) fail("arity", `${op} takes ${lo === hi ? lo : hi === many ? lo + " or more" : lo + " to " + hi}, not ${a.length}`); };
@@ -214,6 +215,7 @@ function checkValue(def, v, what) {
   if (def.type === "number" || def.type === "angle") {
     if (typeof v !== "number" || v - v !== 0) fail("type", `${what} is a number`);
     if ((def.min !== undefined && v < def.min) || (def.max !== undefined && v > def.max)) fail("range", `${what} goes from ${def.min} to ${def.max}`);
+    return v + 0;
   } else if (def.type === "boolean" || def.type === "pulse") { if (typeof v !== "boolean") fail("type", `${what} is true or false`); }
   else if (!def.options.includes(v)) fail("range", `${what} is one of ${def.options.join(", ")}`);
   return v;
@@ -236,7 +238,7 @@ export function read(source) {
   if (!plain(src) || src.apiVersion !== "eigenform/v1" || src.kind !== "Form") fail("shape", 'a form says "apiVersion": "eigenform/v1", "kind": "Form"');
   const bytes = utf8(canonical(src));
   if (bytes.length > LONG) fail("range", `a form takes at most ${LONG} bytes`);
-  if (src === source) src = JSON.parse(JSON.stringify(src)); // a copy, so nobody can change it under a running form; its names keep their order
+  if (src === source) src = structuredClone(src); // a copy, so nobody can change it under a running form; its names keep their order
   for (const k of Object.keys(src)) if (!KEYS.includes(k)) fail("shape", `a form has no "${k}"`);
   if (typeof src.id !== "string" || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(src.id)) fail("shape", "a form needs an id like slime-mold");
   if (typeof src.title !== "string" || !src.title) fail("shape", "a form needs a title");
@@ -284,7 +286,7 @@ export function read(source) {
     view = { box, marks: marks.map((k) => {
       if (!plain(k) || typeof k.mark !== "string" || !Object.hasOwn(MARKS, k.mark)) fail("shape", `a mark is one of ${Object.keys(MARKS).join(", ")}`);
       for (const p of MARKS[k.mark]) if (k[p] === undefined) fail("shape", `${k.mark} needs ${p}`);
-      for (const p of Object.keys(k)) if (!["mark", "each", "when", ...STYLE, ...MARKS[k.mark], ...MAY[k.mark]].includes(p)) fail("shape", `${k.mark} has no ${p}`);
+      for (const p of Object.keys(k)) if (!["mark", "each", "when", ...(k.mark === "field" ? ["fill"] : STYLE), ...MARKS[k.mark], ...MAY[k.mark]].includes(p)) fail("shape", `${k.mark} has no ${p}`);
       for (const p of ["fill", "stroke"]) if (k[p] !== undefined && !(typeof k[p] === "string" && Object.hasOwn(COLOURS, k[p]))) fail("shape", `there is no colour ${k[p]}`);
       if (k.close !== undefined && typeof k.close !== "boolean") fail("shape", "close is true or false");
       if (k.anchor !== undefined && !["start", "middle", "end"].includes(k.anchor)) fail("shape", "anchor is start, middle or end");
@@ -319,10 +321,10 @@ export function start(form, { params = {}, room } = {}) {
   };
   for (const k of Object.keys(params)) if (!Object.hasOwn(form.params, k)) fail("name", `there is no param ${k}`);
   for (const [k, d] of entries(form.params)) {
-    if (d.prereg !== undefined && params[k] !== undefined && params[k] !== d.prereg) fail("range", `param ${k} is fixed at ${d.prereg}`);
     m.params[k] = checkValue(d, params[k] !== undefined ? params[k] : d.prereg ?? d.default, `param ${k}`);
+    if (d.prereg !== undefined && m.params[k] !== d.prereg) fail("range", `param ${k} is fixed at ${d.prereg}`);
   }
-  for (const [k, d] of entries(form.inputs)) m.in[k] = restOf(d);
+  for (const [k, d] of entries(form.inputs)) m.in[k] = checkValue(d, restOf(d), `in ${k}`);
   const fresh = () => { m.left = WORK; m.has.fill(false); };
   const keyOf = () => { fresh(); return digest(form.same ? form.same(m) : m.state); }; // a value also has a weight of its own, see weigh()
   // Blocks have the shape of CogOS's CogBlock, so a reader of those can check a run made here.
@@ -355,9 +357,11 @@ export function start(form, { params = {}, room } = {}) {
     if (k === key) { m.state = before; m.end = "settled"; m.period = 0; }
     else if (m.end !== "cycle") { if (past.has(k)) { m.end = "cycle"; m.period = m.turns - past.get(k); past.clear(); } else { m.end = null; past.set(k, m.turns); } }
     key = k;
-    append("form", "tick", { state: digest(m.state) });
+    append("form", "tick", { state: form.same ? digest(m.state) : k }); // what settled is the same state, so its hash is too
     return { end: m.end, turns: m.turns, period: m.period };
   };
+  /** Whether the next turn would hear anything that is not so already. */
+  m.news = () => entries(form.inputs).some(([k, d]) => (Object.hasOwn(told, k) ? told[k] : d.type === "pulse" ? false : m.in[k]) !== m.in[k]);
   m.finish = (end) => { append("system", "end", { end, turns: m.turns, period: m.period }); };
   m.out = () => { fresh(); const o = Object.fromEntries(form.out.map(([k, f]) => [k, f(m)])); weigh(o); return o; };
   m.scene = () => { fresh(); return scene(form, m); };
@@ -411,22 +415,24 @@ const xml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, 
 const colour = (c) => `var(--su-${c},${COLOURS[c]})`;
 const LEVELS = 12;
 export function svg(form, marks, { label = form.title } = {}) {
-  const box = form.view ? form.view.box : [0, 0, 1, 1], o = [];
+  const box = form.view ? form.view.box : [0, 0, 1, 1], o = []; let left = WORK;
+  const write = (s) => { if ((left -= s.length) < 0) fail("work", "a drawing is too large"); return s; };
+  const put = (s) => o.push(write(s));
   for (const k of marks) {
     const look = `fill="${k.fill ? colour(k.fill) : "none"}"${k.stroke ? ` stroke="${colour(k.stroke)}" stroke-width="${n2(k.width ?? 1)}" stroke-linecap="round" stroke-linejoin="round"` : ""}${k.tone === undefined ? "" : ` opacity="${n2(k.tone)}"`}`;
-    if (k.mark === "path") { if (k.points.length) o.push(`<path d="M${k.points.map((p) => n2(p[0]) + " " + n2(p[1])).join("L")}${k.close ? "Z" : ""}" ${look}/>`); }
-    else if (k.mark === "circle") o.push(`<circle cx="${n2(k.at[0])}" cy="${n2(k.at[1])}" r="${n2(k.r)}" ${look}/>`);
-    else if (k.mark === "box") o.push(`<rect x="${n2(k.at[0])}" y="${n2(k.at[1])}" width="${n2(k.size[0])}" height="${n2(k.size[1])}"${k.corner === undefined ? "" : ` rx="${n2(k.corner)}"`} ${look}/>`);
-    else if (k.mark === "text") o.push(`<text x="${n2(k.at[0])}" y="${n2(k.at[1])}" font-size="${n2(k.size ?? 6)}" text-anchor="${k.anchor}" ${look}>${xml(k.text)}</text>`);
+    if (k.mark === "path") { if (k.points.length) { const d = k.points.map((p) => write(n2(p[0]) + " " + n2(p[1]))).join("L"); o.push(`<path d="M${d}`, write(`${k.close ? "Z" : ""}" ${look}/>`)); } }
+    else if (k.mark === "circle") put(`<circle cx="${n2(k.at[0])}" cy="${n2(k.at[1])}" r="${n2(k.r)}" ${look}/>`);
+    else if (k.mark === "box") put(`<rect x="${n2(k.at[0])}" y="${n2(k.at[1])}" width="${n2(k.size[0])}" height="${n2(k.size[1])}"${k.corner === undefined ? "" : ` rx="${n2(k.corner)}"`} ${look}/>`);
+    else if (k.mark === "text") put(`<text x="${n2(k.at[0])}" y="${n2(k.at[1])}" font-size="${n2(k.size ?? 6)}" text-anchor="${k.anchor}" ${look}>${xml(k.text)}</text>`);
     else { // A field in 12 steps, one path for each, made of runs along the rows. It fills the view's box.
       const { w, h, data } = k.field, sx = box[2] / w, sy = box[3] / h, runs = Array.from({ length: LEVELS + 1 }, () => []);
       const level = (v) => { const t = Math.floor(((v - k.low) / (k.high - k.low)) * LEVELS + 0.5); return t >= LEVELS ? LEVELS : t > 0 ? t : 0; };
       for (let y = 0; y < h; y++) for (let x = 0; x < w;) {
         const l = level(data[y * w + x]); let e = x + 1; while (e < w && level(data[y * w + e]) === l) e++;
-        if (l) runs[l].push(`M${n2(box[0] + x * sx)} ${n2(box[1] + y * sy)}H${n2(box[0] + e * sx)}V${n2(box[1] + (y + 1) * sy)}H${n2(box[0] + x * sx)}Z`);
+        if (l) runs[l].push(write(`M${n2(box[0] + x * sx)} ${n2(box[1] + y * sy)}H${n2(box[0] + e * sx)}V${n2(box[1] + (y + 1) * sy)}H${n2(box[0] + x * sx)}Z`));
         x = e;
       }
-      runs.forEach((r, l) => { if (r.length) o.push(`<path d="${r.join("")}" fill="${colour(k.fill || "on-floor")}" opacity="${n2(l / LEVELS)}"/>`); });
+      runs.forEach((r, l) => { if (r.length) o.push(`<path d="${r.join("")}`, write(`" fill="${colour(k.fill || "on-floor")}" opacity="${n2(l / LEVELS)}"/>`)); });
     }
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.map(n2).join(" ")}" role="img" aria-label="${xml(label)}">${o.join("")}</svg>`;
@@ -437,14 +443,15 @@ export function svg(form, marks, { label = form.title } = {}) {
 const by = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 /**
  * Holds a value to WORK items and DEEP levels before anything walks through it. Lists can share their parts, so a value
- * that was cheap to make can be endless to write out: every part is counted as often as it is seen.
+ * that was cheap to make can be endless to write out: every part is counted as often as it is seen. A number weighs 8,
+ * for its digits; a text its characters and a field its places; anything else 1.
  */
 function weigh(v) {
   let left = WORK;
   const pay = (n) => { if ((left -= n) < 0) fail("work", "a value is too large"); };
   const text = (s) => { pay(s.length); if (/\p{Surrogate}/u.test(s)) fail("shape", "a text holds half a character"); };
   const go = (v, at) => {
-    pay(1);
+    pay(typeof v === "number" ? 8 : 1);
     if (typeof v === "number") { if (v - v !== 0) fail("number", "not a number that JSON can hold"); }
     else if (typeof v === "string") text(v);
     else if (v instanceof Field) pay(v.data.length);

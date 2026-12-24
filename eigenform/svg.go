@@ -24,21 +24,29 @@ func pair(v any, what string) (x, y float64) {
 
 const levels = 12
 
+// drawing is the text of an SVG, held to Work characters.
+type drawing struct {
+	strings.Builder
+	left int
+}
+
+func (b *drawing) pay(s string) string {
+	if b.left -= units(s); b.left < 0 {
+		fail("work", "a drawing is too large")
+	}
+	return s
+}
+func (b *drawing) write(s ...string) { b.WriteString(b.pay(strings.Join(s, ""))) }
+
 // SVG draws the form as it is now.
 func (m *Machine) SVG() (svg string, err error) {
 	defer catch(&err)
 	m.fresh()
 	f, box := m.Form, m.Form.box
-	var b strings.Builder
-	w := func(s ...string) {
-		for _, x := range s {
-			b.WriteString(x)
-		}
-	}
+	b := &drawing{left: Work}
 	if box == nil {
 		box = []float64{0, 0, 1, 1}
 	}
-	w(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="`, n2(box[0]), " ", n2(box[1]), " ", n2(box[2]), " ", n2(box[3]), `" role="img" aria-label="`, xml.Replace(f.Title), `">`)
 	var paint []func() // every mark is worked out before the first is drawn, so that both engines meet the same error first
 	for _, d := range f.marks {
 		each := []any{nil}
@@ -52,22 +60,17 @@ func (m *Machine) SVG() (svg string, err error) {
 			if c := d.f["when"]; c != nil && !need[bool](c(m), "when") {
 				continue
 			}
-			paint = append(paint, d.draw(m, box, &b))
+			paint = append(paint, d.draw(m, box, b))
 		}
 	}
 	for _, p := range paint {
 		p()
 	}
-	w("</svg>")
-	return b.String(), nil
+	head := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="` + n2(box[0]) + " " + n2(box[1]) + " " + n2(box[2]) + " " + n2(box[3]) + `" role="img" aria-label="` + xml.Replace(f.Title) + `">`
+	return head + b.String() + "</svg>", nil
 }
 
-func (d drawn) draw(m *Machine, box []float64, b *strings.Builder) func() {
-	w := func(s ...string) {
-		for _, x := range s {
-			b.WriteString(x)
-		}
-	}
+func (d drawn) draw(m *Machine, box []float64, b *drawing) func() {
 	number := func(p string, otherwise float64) float64 {
 		if c := d.f[p]; c != nil {
 			return num(c(m), p)
@@ -114,58 +117,48 @@ func (d drawn) draw(m *Machine, box []float64, b *strings.Builder) func() {
 	}
 	width := number("width", 1)
 	tone := number("tone", 1)
-	look := func() {
+	return func() {
+		look := `fill="none"`
 		if c, ok := d.src["fill"].(string); ok {
-			w(`fill="`, colour(c), `"`)
-		} else {
-			w(`fill="none"`)
+			look = `fill="` + colour(c) + `"`
 		}
 		if c, ok := d.src["stroke"].(string); ok {
-			w(` stroke="`, colour(c), `" stroke-width="`, n2(width), `" stroke-linecap="round" stroke-linejoin="round"`)
+			look += ` stroke="` + colour(c) + `" stroke-width="` + n2(width) + `" stroke-linecap="round" stroke-linejoin="round"`
 		}
 		if d.f["tone"] != nil {
-			w(` opacity="`, n2(tone), `"`)
+			look += ` opacity="` + n2(tone) + `"`
 		}
-	}
-	return func() {
 		switch kind {
 		case "path":
+			if len(points) == 0 {
+				return
+			}
+			b.WriteString(`<path d="M`)
 			for i, p := range points {
-				if i == 0 {
-					w(`<path d="M`)
-				} else {
-					w("L")
+				if i > 0 {
+					b.WriteString("L")
 				}
-				w(n2(p[0]), " ", n2(p[1]))
+				b.write(n2(p[0]), " ", n2(p[1]))
 			}
-			if len(points) > 0 {
-				if d.src["close"] == true {
-					w("Z")
-				}
-				w(`" `)
-				look()
-				w("/>")
+			end := ""
+			if d.src["close"] == true {
+				end = "Z"
 			}
+			b.write(end, `" `, look, "/>")
 		case "circle":
-			w(`<circle cx="`, n2(x), `" cy="`, n2(y), `" r="`, n2(r), `" `)
-			look()
-			w("/>")
+			b.write(`<circle cx="`, n2(x), `" cy="`, n2(y), `" r="`, n2(r), `" `, look, "/>")
 		case "box":
-			w(`<rect x="`, n2(x), `" y="`, n2(y), `" width="`, n2(sw), `" height="`, n2(sh), `"`)
+			round := ""
 			if d.f["corner"] != nil {
-				w(` rx="`, n2(corner), `"`)
+				round = ` rx="` + n2(corner) + `"`
 			}
-			w(" ")
-			look()
-			w("/>")
+			b.write(`<rect x="`, n2(x), `" y="`, n2(y), `" width="`, n2(sw), `" height="`, n2(sh), `"`, round, " ", look, "/>")
 		case "text":
 			anchor, ok := d.src["anchor"].(string)
 			if !ok {
 				anchor = "middle"
 			}
-			w(`<text x="`, n2(x), `" y="`, n2(y), `" font-size="`, n2(size), `" text-anchor="`, anchor, `" `)
-			look()
-			w(">", xml.Replace(text), "</text>")
+			b.write(`<text x="`, n2(x), `" y="`, n2(y), `" font-size="`, n2(size), `" text-anchor="`, anchor, `" `, look, ">", xml.Replace(text), "</text>")
 		case "field":
 			sx, sy := box[2]/float64(field.W), box[3]/float64(field.H)
 			var runs [levels + 1]strings.Builder
@@ -188,7 +181,7 @@ func (d drawn) draw(m *Machine, box []float64, b *strings.Builder) func() {
 					}
 					if l > 0 {
 						left := at(box[0], float64(x), sx)
-						runs[l].WriteString("M" + left + " " + at(box[1], float64(y), sy) + "H" + at(box[0], float64(e), sx) + "V" + at(box[1], float64(y+1), sy) + "H" + left + "Z")
+						runs[l].WriteString(b.pay("M" + left + " " + at(box[1], float64(y), sy) + "H" + at(box[0], float64(e), sx) + "V" + at(box[1], float64(y+1), sy) + "H" + left + "Z"))
 					}
 					x = e
 				}
@@ -199,7 +192,8 @@ func (d drawn) draw(m *Machine, box []float64, b *strings.Builder) func() {
 			}
 			for l := range runs {
 				if runs[l].Len() > 0 {
-					w(`<path d="`, runs[l].String(), `" fill="`, colour(fill), `" opacity="`, n2(float64(l)/levels), `"/>`)
+					b.WriteString(`<path d="` + runs[l].String())
+					b.write(`" fill="`, colour(fill), `" opacity="`, n2(float64(l)/levels), `"/>`)
 				}
 			}
 		}

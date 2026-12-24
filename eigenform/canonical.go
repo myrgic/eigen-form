@@ -62,7 +62,8 @@ func canonical(b *strings.Builder, v any) {
 }
 
 // weigh holds a value to Work items and Deep levels before anything walks through it. Lists can share their parts, so a
-// value that was cheap to make can be endless to write out: every part is counted as often as it is seen.
+// value that was cheap to make can be endless to write out: every part is counted as often as it is seen. A
+// number weighs 8, for its digits; a text its characters and a field its places; anything else 1.
 func weigh(v any) {
 	left := Work
 	pay := func(n int) {
@@ -87,6 +88,7 @@ func weigh(v any) {
 		switch v := v.(type) {
 		case bool, int:
 		case float64:
+			pay(7)
 			if math.IsNaN(v) || math.IsInf(v, 0) {
 				fail("number", "not a number that JSON can hold")
 			}

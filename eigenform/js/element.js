@@ -5,7 +5,7 @@
  *   <eigen-form src="forms/torus-knot.form.json" p="2" q="5"></eigen-form>
  *   <eigen-form><script type="application/json">{ "apiVersion": "eigenform/v1", "kind": "Form", ... }</script></eigen-form>
  *
- * Attributes: src, rate (turns a second), paused, and any param of the form by its name.
+ * Attributes: src, rate (turns a second), paused, and any param of the form by its name, unless HTML uses that name (style, title...).
  * From script: el.form = json; el.set("wake", true); el.param("p", 5); el.machine.
  * Events: "turn" (detail: { turns, out }) after each turn that is drawn, "settled", "cycle", "room" and "fault".
  *
@@ -16,6 +16,8 @@
  */
 import { read, start } from "./eigenform.js";
 
+/** These say something else about an element already, so a param with such a name is only set with param(). */
+const TAKEN = ["src", "rate", "paused", "style", "class", "id", "title", "lang", "dir", "hidden", "slot", "part", "role", "is", "tabindex"];
 const Base = globalThis.HTMLElement || class {};
 export class EigenForm extends Base {
   #form = null; #machine = null; #frame = 0; #last = 0; #owed = 0; #seen = true; #watch = null; #params = {}; #early = {}; #stale = false; #loading = null;
@@ -29,39 +31,41 @@ export class EigenForm extends Base {
     if (!this.style.display) this.style.display = "block";
     this.#watch = new IntersectionObserver((l) => { this.#seen = l.at(-1).isIntersecting; this.#go(); });
     this.#watch.observe(this);
+    if (Object.hasOwn(this, "form")) { const early = this.form; delete this.form; this.#try(() => { this.form = early; }); } // set before this script was here
     if (this.#stale) this.#load();
     else if (this.#form) this.#go();
-    else { const s = this.querySelector('script[type="application/json"]'); if (s) this.#try(() => this.#begin(read(s.textContent), this.#params)); }
+    else if (!this.#inline() && globalThis.document?.readyState === "loading") document.addEventListener("DOMContentLoaded", () => { if (!this.#form && !this.#loading) this.#inline(); }, { once: true });
   }
+  #inline() { const s = this.querySelector('script[type="application/json"]'); if (s) this.#try(() => this.#begin(read(s.textContent), this.#params)); return !!s; }
   disconnectedCallback() { this.#watch?.disconnect(); this.#watch = null; cancelAnimationFrame(this.#frame); this.#frame = 0; }
 
   get form() { return this.#form; }
   /** Takes a form that was read, its JSON, or its text. One that is not right is refused, and the one before goes on. */
-  set form(source) { this.#begin(read(source), {}); this.#stale = false; this.#loading = null; }
+  set form(source) { this.#begin(read(source), this.#form ? {} : this.#params); this.#stale = false; this.#loading = null; }
   get machine() { return this.#machine; }
 
   async #load() {
     const src = this.getAttribute("src"), mine = this.#loading = {}; // whatever is asked for later wins, however slow this one is
     this.#stale = false;
-    if (this.#form) this.#params = {};
     try {
       const r = await fetch(src); if (!r.ok) throw new Error(`${src}: ${r.status}`);
-      const text = await r.text(); if (this.#loading === mine) this.#begin(read(text), this.#params);
+      const text = await r.text(); if (this.#loading === mine) this.#begin(read(text), this.#form ? {} : this.#params);
     } catch (e) { if (this.#loading === mine) this.#fault(e); }
   }
   /** Sets a form up at turn 0, and only then lets go of the one before. Params come from here, then from the attributes. */
   #begin(form, given) {
     const params = {};
     for (const [k, d] of Object.entries(form.params)) {
-      const a = this.getAttribute(k);
+      const a = TAKEN.includes(k.toLowerCase()) ? null : this.getAttribute(k);
       if (Object.hasOwn(given, k)) params[k] = given[k];
       else if (a !== null) params[k] = d.type === "boolean" ? a !== "false" : d.type === "select" ? a : Number(a);
     }
-    const m = start(form, { params });
-    for (const [k, v] of Object.entries(this.#early)) m.set(k, v);
+    const m = start(form, { params }), early = Object.entries(this.#early);
+    this.#early = {};
+    for (const [k, v] of early) this.#try(() => m.set(k, v));
     m.out(); m.svg();
-    this.#form = form; this.#params = given; this.#machine = m; this.#early = {}; this.#owed = 0; this.#last = 0;
-    if (this.#still()) this.#finish();
+    this.#form = form; this.#params = given; this.#machine = m; this.#owed = 0; this.#last = 0;
+    if (this.#still()) this.#try(() => this.#finish());
     this.#draw(); this.#go();
   }
   /** Starts again from turn 0. */
@@ -71,7 +75,7 @@ export class EigenForm extends Base {
   /** Tells the form something: a number, true or false, or a pulse. Before the form is there, it is kept for it. */
   set(name, value = true) {
     if (!this.#machine) { this.#early[name] = value; return; }
-    this.#machine.set(name, value); if (this.#still()) { this.#finish(); this.#draw(); } this.#go();
+    this.#machine.set(name, value); if (this.#still()) this.#try(() => { this.#finish(); this.#draw(); }); this.#go();
   }
 
   #still() { return !!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches; }
@@ -85,14 +89,14 @@ export class EigenForm extends Base {
     if (m.end) { if (m.end !== end || m.since !== since) this.#tell(m.end); }
     else if (m.turns - m.since >= m.room) { m.done = true; this.#tell("room"); }
   }
-  #resting() { const m = this.#machine; return !m || ((m.done || m.end === "settled") && !m.pending()); }
+  #resting() { const m = this.#machine; return !m || (m.done ? !m.news() : m.end === "settled" && !m.pending()); }
   #go() {
     if (this.#frame || !this.isConnected || !this.#seen || this.hasAttribute("paused") || this.#still() || this.#resting()) return;
     this.#frame = requestAnimationFrame((t) => this.#tick(t));
   }
   #tick(t) {
     this.#frame = 0;
-    const rate = Number(this.getAttribute("rate")) || this.#form.rate, dt = this.#last ? Math.min(0.1, (t - this.#last) / 1000) : 1 / rate;
+    const asked = Number(this.getAttribute("rate")), rate = asked > 0 ? asked : this.#form.rate, dt = this.#last ? Math.min(0.1, (t - this.#last) / 1000) : 1 / rate;
     this.#last = t; this.#owed += dt * rate;
     this.#try(() => {
       const by = performance.now() + 24; let moved = false; // slow forms take fewer turns, and the page stays quick

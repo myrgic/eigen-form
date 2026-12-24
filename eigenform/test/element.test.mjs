@@ -17,7 +17,7 @@ Object.assign(globalThis, {
   HTMLElement: Page, customElements: { get() {}, define() {} }, matchMedia: () => ({ matches: still }),
   IntersectionObserver: class { constructor(f) { this.f = f; } observe(el) { el.seen = (isIntersecting) => this.f([{ isIntersecting }]); } disconnect() {} },
   requestAnimationFrame: (f) => frames.push(f), cancelAnimationFrame: (id) => { frames[id - 1] = null; },
-  fetch: (src) => new Promise((done) => { loads[src] = (text) => done({ ok: true, text: async () => text }); }),
+  fetch: (src) => new Promise((done) => { loads[src] = (text) => done({ ok: text !== null, status: 404, text: async () => text }); }),
 });
 const { EigenForm } = await import("../js/element.js");
 const { read, start, run } = await import("../js/eigenform.js");
@@ -96,4 +96,45 @@ test("where less motion is asked for, only the ending is drawn", () => {
     const el = put({}, formText("koch")); assert.equal(frames.length, 0);
     assert.equal(el.innerHTML, run(read(formText("koch"))).svg());
   } finally { still = false; }
+});
+
+test("a word that a form does not know is a fault, and not the end of the element", () => {
+  const el = new EigenForm(), log = []; el.addEventListener("fault", () => log.push("fault")); el.isConnected = true; el.connectedCallback();
+  el.set("ghost", 1); el.param("stiffness", 300); el.form = formText("spring");
+  assert.deepEqual([el.form.id, el.machine.params.stiffness, log], ["spring", 300, ["fault"]]);
+  el.form = formText("koch"); assert.deepEqual([el.form.id, log.length], ["koch", 1]);
+  el.disconnectedCallback();
+});
+
+test("a param with the name of an attribute that HTML uses comes from param() alone", () => {
+  const more = { params: { style: { type: "select", options: ["a", "b"], default: "a" }, rate: { type: "number", min: 0, max: 1, default: 1 } } };
+  const el = put({ style: "display:block", rate: 60 }, count(more));
+  assert.deepEqual([el.log, el.machine.params], [[], { rate: 1, style: "a" }]);
+  el.param("style", "b"); assert.equal(el.machine.params.style, "b"); el.disconnectedCallback();
+});
+
+test("being told what is so already does not buy more room", () => {
+  const el = put({}, count({ in: { a: { type: "number", default: 0 } } })); tick(50);
+  for (let i = 0; i < 5; i++) { el.set("a", 0); tick(5); }
+  assert.deepEqual([el.machine.turns, el.log], [20, ["room"]]);
+  el.set("a", 1); tick(50); assert.equal(el.machine.turns, 40);
+});
+
+test("a form that was given before the element was ready is shown, and a rate below 0 is no rate", () => {
+  const el = new EigenForm(); Object.defineProperty(el, "form", { value: formText("koch"), configurable: true, writable: true });
+  el.setAttribute("rate", "-5"); el.isConnected = true; el.connectedCallback(); tick(50);
+  assert.deepEqual([el.form.id, el.machine.end], ["koch", "settled"]);
+});
+
+test("a page that did not load leaves the form before it, with its params", async () => {
+  const el = put({}, formText("spring")); el.param("stiffness", 300);
+  el.setAttribute("src", "gone"); loads.gone(null); await settle();
+  assert.deepEqual(el.log, ["fault"]); el.restart(); assert.equal(el.machine.params.stiffness, 300);
+  el.disconnectedCallback();
+});
+
+test("a turn that fails is a fault, with or without motion", () => {
+  const bad = count({ turn: { n: ["/", 1, ["-", 1, "n"]] }, in: { a: { type: "pulse" } } });
+  for (still of [false, true]) { frames.length = 0; const el = put({}, bad); tick(9); assert.deepEqual(el.log, ["fault"]); assert.match(el.innerHTML, /^<svg/); assert.doesNotThrow(() => el.set("a")); el.disconnectedCallback(); }
+  still = false;
 });
