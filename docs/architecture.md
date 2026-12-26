@@ -74,7 +74,7 @@ instead of a silent visual drift.
 ## No bundler
 
 As of v0.1, `src/eigen-form.js` is a thin ES-module assembly over the
-seams below: it `import`s from them directly, resolved natively by the
+seams above: it `import`s from them directly, resolved natively by the
 browser, with no bundler. That means the script tag needs
 `type="module"`, and it means opening an HTML page straight from disk
 (`file://...`) generally will not load the mark, since browsers block
