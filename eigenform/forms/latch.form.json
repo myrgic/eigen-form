@@ -1,0 +1,16 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "latch", "family": "marks", "title": "Switch that remembers",
+  "idea": "Two boundaries, each inside the other. One touch turns it, and it stays turned after the touch is gone. This is memory made of marks alone.",
+  "in": { "wake": { "type": "pulse" }, "sleep": { "type": "pulse" } },
+  "state": { "awake": false, "asleep": true },
+  "with": [["up", ["mark", "sleep", "asleep"]]],
+  "turn": { "awake": "up", "asleep": ["mark", "wake", "up"] },
+  "room": 50, "rate": 8,
+  "out": { "awake": { "type": "boolean", "value": "awake" } },
+  "view": { "box": [0, 0, 100, 100], "marks": [
+    { "mark": "box", "at": ["list", 10, 28], "size": ["list", 80, 44], "corner": 22, "stroke": "on-floor", "width": 2 },
+    { "mark": "circle", "at": ["list", ["if", "awake", 68, 32], 50], "r": 16, "fill": "on-floor", "when": ["not", "awake"], "tone": 0.45 },
+    { "mark": "circle", "at": ["list", ["if", "awake", 68, 32], 50], "r": 16, "fill": "item", "when": "awake" },
+    { "mark": "text", "at": ["list", 50, 90], "text": ["if", "awake", ["str", "awake"], ["str", "asleep"]], "size": 9, "fill": "on-floor" }
+  ] }
+}

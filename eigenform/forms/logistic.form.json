@@ -1,0 +1,18 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "logistic", "family": "loops", "title": "Growth with a limit",
+  "idea": "One rule, all three endings. Turn growth up: it settles, then goes round in 2, in 4, in 8, and then finds no form at all.",
+  "params": { "growth": { "type": "number", "min": 1, "max": 4, "step": 0.01, "default": 3.5, "label": "Growth" } },
+  "state": { "x": 0.2, "seen": ["map", "i", ["range", 48], 0.2] },
+  "with": [["next", ["*", "growth", "x", ["-", 1, "x"]]]],
+  "turn": { "x": "next", "seen": ["map", "i", ["range", 48], ["if", ["=", "i", 47], "next", ["at", "seen", ["+", "i", 1]]]] },
+  "same": "x",
+  "room": 2000, "rate": 20,
+  "out": { "x": { "type": "number", "value": "x" } },
+  "view": { "box": [-4, -4, 108, 108], "marks": [
+    { "mark": "path", "points": ["list", ["list", 0, 100], ["list", 100, 0]], "stroke": "mute-floor", "width": 0.75 },
+    { "mark": "path", "points": ["map", "i", ["range", 41], ["let", "a", ["/", "i", 40], ["list", ["*", "a", 100], ["-", 100, ["*", 100, "growth", "a", ["-", 1, "a"]]]]]], "stroke": "on-floor", "width": 2 },
+    { "mark": "path", "points": ["map", "i", ["range", 95], ["let", "j", ["floor", ["/", "i", 2]],
+      ["list", ["*", 100, ["at", "seen", "j"]], ["-", 100, ["*", 100, ["at", "seen", ["+", "j", ["mod", "i", 2]]]]]]]], "stroke": "item", "width": 0.9 },
+    { "mark": "circle", "at": ["list", ["*", 100, "x"], ["-", 100, ["*", 100, "x"]]], "r": 2.6, "fill": "item" }
+  ] }
+}

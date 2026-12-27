@@ -1,0 +1,23 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "envelope", "family": "signals", "title": "Envelope",
+  "idea": "Follows a level, quickly up and slowly down. It is how a drum hit becomes something you can see.",
+  "params": {
+    "attack": { "type": "number", "min": 1, "max": 500, "default": 20, "scale": "log", "unit": "ms", "label": "Up" },
+    "release": { "type": "number", "min": 1, "max": 3000, "default": 300, "scale": "log", "unit": "ms", "label": "Down" }
+  },
+  "in": { "level": { "type": "number", "min": 0, "max": 1 }, "hit": { "type": "pulse" } },
+  "state": { "v": 0, "seen": ["map", "i", ["range", 90], 0] },
+  "with": [
+    ["goal", ["if", "hit", 1, "level"]],
+    ["next", ["if", "hit", 1, ["+", "v", ["*", ["-", "goal", "v"], ["-", 1, ["exp", ["/", -16.666666666666668, ["if", [">", "goal", "v"], "attack", "release"]]]]]]]]
+  ],
+  "turn": { "v": "next", "seen": ["map", "i", ["range", 90], ["if", ["=", "i", 89], "next", ["at", "seen", ["+", "i", 1]]]] },
+  "same": ["map", "s", "seen", ["round", "s", 3]],
+  "room": 3000, "rate": 60,
+  "out": { "v": { "type": "number", "value": "v" } },
+  "view": { "box": [0, 0, 100, 100], "marks": [
+    { "mark": "path", "points": ["flat", ["list", ["list", ["list", 6, 80]], ["map", "i", ["range", 90], ["list", ["+", 6, ["/", ["*", "i", 88], 89]], ["-", 80, ["*", 60, ["at", "seen", "i"]]]]], ["list", ["list", 94, 80]]]], "close": true, "fill": "item", "tone": 0.25 },
+    { "mark": "path", "points": ["map", "i", ["range", 90], ["list", ["+", 6, ["/", ["*", "i", 88], 89]], ["-", 80, ["*", 60, ["at", "seen", "i"]]]]], "stroke": "item", "width": 2 },
+    { "mark": "path", "points": ["list", ["list", 6, 80], ["list", 94, 80]], "stroke": "on-floor", "width": 1 }
+  ] }
+}

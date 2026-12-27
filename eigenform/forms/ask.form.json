@@ -1,0 +1,15 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "ask", "family": "marks", "title": "Question that waits",
+  "idea": "It rests while it waits. The first yes or no changes it once, and nothing after that does. If both come together, the no holds.",
+  "in": { "yes": { "type": "pulse" }, "no": { "type": "pulse" } },
+  "state": { "answer": ["str", "waiting"] },
+  "turn": { "answer": ["if", ["not", ["=", "answer", ["str", "waiting"]]], "answer", ["if", "no", ["str", "no"], ["if", "yes", ["str", "yes"], "answer"]]] },
+  "room": 50, "rate": 8,
+  "out": { "answer": { "type": "text", "value": "answer" }, "may": { "type": "boolean", "value": ["=", "answer", ["str", "yes"]] } },
+  "view": { "box": [0, 0, 100, 100], "marks": [
+    { "mark": "circle", "at": ["list", 50, 46], "r": 30, "stroke": "on-floor", "width": 2, "when": ["=", "answer", ["str", "waiting"]] },
+    { "mark": "circle", "at": ["list", 50, 46], "r": 30, "stroke": "ok", "width": 6, "when": ["=", "answer", ["str", "yes"]] },
+    { "mark": "circle", "at": ["list", 50, 46], "r": 30, "stroke": "bad", "width": 6, "when": ["=", "answer", ["str", "no"]] },
+    { "mark": "text", "at": ["list", 50, 50], "text": "answer", "size": 11, "fill": "on-floor" }
+  ] }
+}

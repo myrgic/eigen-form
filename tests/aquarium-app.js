@@ -19,9 +19,12 @@
         surfaceRms bounded and settled, not still climbing.
      2. spec.js + engine/cpu.js: a reduced-grid aquarium spec, stepped
         for 60s of real-time-equivalent frames, establishes a positive,
-        growing nitrifying bacteria population and clearly positive
-        nitrite — the nitrogen cycle actually starting (see spec.js's
-        nitrifyHalfSat comment and seedAquarium's bootstrap comment).
+        growing nitrifying bacteria population and growing nitrate, the
+        end of the chain: the nitrogen cycle actually starting (see
+        spec.js's nitrifyHalfSat comment and seedAquarium's bootstrap
+        comment). Nitrite is not the thing to look at: since uptake is
+        capped at what is there (nitrogen is conserved, tests/
+        aquarium.js), the second strain eats it within the step.
      3. plants.js: stepPlants, driven by the real engine's own momentum
         field at default plantDrag, keeps the mean plant-segment tilt
         from vertical under 30 degrees through 30s of real-time-
@@ -123,30 +126,33 @@ test('bacteria: a reduced-grid aquarium establishes a positive, growing nitrifyi
 
   const { spec: builtSpec, meta } = spec.buildAquariumSpec(values, 12345);
   const state = cpu.createState(builtSpec);
-  spec.seedAquarium(builtSpec, state, meta, values);
-  cpu.resetAgents(builtSpec, state);
+  spec.setupState(builtSpec, state, meta, values, cpu); // the page's own start
 
   const CHANNELS = spec.CHANNELS;
   const STEPS = 60 * FPS;
   const HALFWAY = 30 * FPS;
   let meanBacAtHalfway = null;
+  let nitrateAtHalfway = null;
 
   for (let step = 1; step <= STEPS; step++) {
     cpu.step(builtSpec, state);
     if (step === HALFWAY) {
       meanBacAtHalfway = mean(state.fields[CHANNELS.BACTERIA_A]) + mean(state.fields[CHANNELS.BACTERIA_B]);
+      nitrateAtHalfway = sum(state.fields[CHANNELS.NITRATE]);
     }
   }
 
   const bacA = state.fields[CHANNELS.BACTERIA_A];
   const bacB = state.fields[CHANNELS.BACTERIA_B];
-  const nitrite = state.fields[CHANNELS.NITRITE];
-  const meanBacFinal = mean(bacA) + mean(bacB);
-  const nitriteSum = sum(nitrite);
+    const meanBacFinal = mean(bacA) + mean(bacB);
+  const nitrateFinal = sum(state.fields[CHANNELS.NITRATE]);
 
   assert.ok(mean(bacA) > 0.005, `bacteriaA should be clearly established, got mean ${mean(bacA)}`);
   assert.ok(mean(bacB) > 0.005, `bacteriaB should be clearly established, got mean ${mean(bacB)}`);
-  assert.ok(nitriteSum > 1, `nitrite should be clearly positive by 60s, got sum ${nitriteSum}`);
+  assert.ok(
+    nitrateAtHalfway > 1 && nitrateFinal > nitrateAtHalfway,
+    `nitrate should be there at 30s and still growing at 60s: sum(30s)=${nitrateAtHalfway}, sum(60s)=${nitrateFinal}`
+  );
   assert.ok(
     meanBacFinal > meanBacAtHalfway,
     `bacteria should still be growing at 60s, not declining: mean(30s)=${meanBacAtHalfway}, mean(60s)=${meanBacFinal}`
@@ -160,8 +166,7 @@ test('plants: mean segment tilt from vertical stays under 30 degrees through 30s
 
   const { spec: builtSpec, meta } = spec.buildAquariumSpec(values, 12345);
   const state = cpu.createState(builtSpec);
-  spec.seedAquarium(builtSpec, state, meta, values);
-  cpu.resetAgents(builtSpec, state);
+  spec.setupState(builtSpec, state, meta, values, cpu); // the page's own start
 
   const plantList = plants.createPlants(values.plantCount, values.plantSegments, values.plantSegLength, meta);
   const W = builtSpec.width, H = builtSpec.height;

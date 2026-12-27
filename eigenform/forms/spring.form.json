@@ -1,0 +1,20 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "spring", "family": "signals", "title": "Spring",
+  "idea": "Goes to where it is told and comes to rest there. Move the target at any time and it carries on from where it is, at the speed it has.",
+  "params": {
+    "stiffness": { "type": "number", "min": 20, "max": 600, "step": 1, "default": 170, "label": "Stiffness" },
+    "damping": { "type": "number", "min": 2, "max": 60, "step": 0.5, "default": 14, "label": "Damping" }
+  },
+  "in": { "target": { "type": "number", "min": 0, "max": 1, "default": 1 } },
+  "state": { "x": 0, "speed": 0 },
+  "with": [["faster", ["+", "speed", ["/", ["-", ["*", "stiffness", ["-", "target", "x"]], ["*", "damping", "speed"]], 60]]]],
+  "turn": { "speed": "faster", "x": ["+", "x", ["/", "faster", 60]] },
+  "same": ["list", ["round", "x", 4], ["round", "speed", 3]],
+  "room": 1200, "rate": 60,
+  "out": { "x": { "type": "number", "value": "x" } },
+  "view": { "box": [0, 0, 100, 100], "marks": [
+    { "mark": "path", "points": ["list", ["list", 15, 50], ["list", 85, 50]], "stroke": "mute-floor", "width": 1 },
+    { "mark": "circle", "at": ["list", ["+", 15, ["*", 70, "target"]], 50], "r": 11, "stroke": "on-floor", "width": 1.5 },
+    { "mark": "circle", "at": ["list", ["+", 15, ["*", 70, "x"]], 50], "r": 8, "fill": "item" }
+  ] }
+}

@@ -14,11 +14,8 @@
    own #observables panel (index.html already recomputes and renders it
    every SLOW_CACHE_PERIOD frames) at declared sample times.
 
-   Plain node, global WebSocket and fetch, no packages — same idiom the
-   throwaway investigation script (cog workspace scratch, referenced in
-   this delivery's own commit history) used, promoted into the repo so
-   `npm run aquarium:drive` can run it from now on rather than needing
-   to be reconstructed per investigation.
+   Plain node, global WebSocket and fetch, no packages:
+   `npm run aquarium:drive` (Node 22 or later, for WebSocket).
 
    Usage:
      node tools/headless_drive.mjs [options]
@@ -101,19 +98,11 @@ sampleTimes.sort((a, b) => a - b);
 
 /* ---- chromium resolution ---------------------------------------------
    Prefer an explicit --chromium flag, then AQUARIUM_CHROMIUM_PATH, then
-   the exact path this delivery was measured against, then a glob for
-   any chrome-headless-shell revision under Playwright's cache, then a
-   plain `chromium`/`google-chrome` on PATH — named as a fallback chain
-   (feedback_cli_binary_fallback_pattern), not a single hardcoded guess. */
+   any chrome-headless-shell revision under Playwright's cache on macOS,
+   then plain `chromium` on PATH. */
 function resolveChromium() {
   if (args.chromium) return String(args.chromium);
   if (process.env.AQUARIUM_CHROMIUM_PATH) return process.env.AQUARIUM_CHROMIUM_PATH;
-
-  const named = path.join(
-    homedir(), 'Library', 'Caches', 'ms-playwright',
-    'chromium_headless_shell-1234', 'chrome-headless-shell-mac-arm64', 'chrome-headless-shell'
-  );
-  if (existsSync(named)) return named;
 
   const cacheDir = path.join(homedir(), 'Library', 'Caches', 'ms-playwright');
   if (existsSync(cacheDir)) {
@@ -129,12 +118,9 @@ function resolveChromium() {
     }
   }
 
-  for (const name of ['chromium', 'google-chrome', 'chrome']) {
-    // Not resolved via PATH lookup here (no `which` dependency) — spawn
-    // will fail with a clear ENOENT if this guess is wrong, which is
-    // an acceptable last resort after every known-good path missed.
-    return name;
-  }
+  // Not looked up on PATH here: spawn fails with a clear ENOENT when it
+  // isn't there, and the message names --chromium.
+  return 'chromium';
 }
 
 /* ---- process lifecycle ------------------------------------------------ */

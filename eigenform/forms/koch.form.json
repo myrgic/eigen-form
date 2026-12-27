@@ -1,0 +1,23 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "koch", "family": "loops", "title": "Curve that contains itself",
+  "idea": "Every line becomes four smaller copies of the whole. Kauffman's example of a form that is made of itself; here it re-enters as many times as you allow.",
+  "params": { "depth": { "type": "number", "min": 0, "max": 5, "step": 1, "default": 4, "label": "Re-entries" } },
+  "state": { "n": 0, "line": ["list", ["list", 11, 72.5], ["list", 50, 4.95], ["list", 89, 72.5], ["list", 11, 72.5]] },
+  "turn": {
+    "n": ["min", "depth", ["+", "n", 1]],
+    "line": ["if", [">=", "n", "depth"], "line", ["flat", ["list",
+      ["flat", ["map", "i", ["range", ["-", ["len", "line"], 1]],
+        ["let", "a", ["at", "line", "i"], ["let", "b", ["at", "line", ["+", "i", 1]],
+        ["let", "dx", ["/", ["-", ["at", "b", 0], ["at", "a", 0]], 3], ["let", "dy", ["/", ["-", ["at", "b", 1], ["at", "a", 1]], 3],
+        ["let", "x", ["+", ["at", "a", 0], "dx"], ["let", "y", ["+", ["at", "a", 1], "dy"],
+          ["list", "a", ["list", "x", "y"],
+            ["list", ["+", "x", ["*", 0.5, "dx"], ["*", 0.8660254037844386, "dy"]], ["-", ["+", "y", ["*", 0.5, "dy"]], ["*", 0.8660254037844386, "dx"]]],
+            ["list", ["+", "x", "dx"], ["+", "y", "dy"]]]]]]]]]]],
+      ["list", ["at", "line", ["-", ["len", "line"], 1]]]]]]
+  },
+  "room": 10, "rate": 1.5,
+  "view": { "box": [0, 0, 100, 100], "marks": [
+    { "mark": "path", "points": "line", "close": true, "fill": "item", "tone": 0.18 },
+    { "mark": "path", "points": "line", "close": true, "stroke": "on-floor", "width": 0.8 }
+  ] }
+}

@@ -18,5 +18,22 @@ jobs:
       - name: npm run check
         run: npm run check
 
+  forms-go:
+    name: Forms in Go
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        # arm64 fuses products and sums where it may, which would change the last digits
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: eigenform/go.mod
+          cache: false
+      - name: go vet and go test
+        working-directory: eigenform
+        run: go vet ./... && go test ./...
+
   public-release-gate:
     uses: myrgic/.github/.github/workflows/public-release-gate.yml@main

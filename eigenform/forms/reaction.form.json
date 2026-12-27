@@ -1,0 +1,25 @@
+{
+  "apiVersion": "eigenform/v1", "kind": "Form", "id": "reaction", "family": "fields", "title": "Reaction and diffusion",
+  "idea": "Two substances spread through each other, and one feeds on the other. Spots grow, split and fill the sheet (Gray and Scott's equations).",
+  "params": {
+    "feed": { "type": "number", "min": 0.01, "max": 0.08, "step": 0.001, "default": 0.035, "label": "Feed" },
+    "kill": { "type": "number", "min": 0.04, "max": 0.07, "step": 0.0005, "default": 0.063, "label": "Kill" },
+    "seed": { "type": "number", "min": 1, "max": 9999, "step": 1, "default": 7, "label": "Seed" }
+  },
+  "state": {
+    "eaten": ["grid", "x", "y", 56, 56, ["if", ["and", ["<", ["abs", ["-", "x", 27.5]], 5], ["<", ["abs", ["-", "y", 27.5]], 5]], 0.5, 0]],
+    "eater": ["grid", "x", "y", 56, 56, ["if", ["and", ["<", ["abs", ["-", "x", 27.5]], 5], ["<", ["abs", ["-", "y", 27.5]], 5]], ["+", 0.2, ["*", 0.1, ["chance", "seed", "x", "y"]]], 0]]
+  },
+  "with": [
+    ["eatenNear", ["relax", "eaten", 1]], ["eaterNear", ["relax", "eater", 1]],
+    ["meets", ["grid", "x", "y", 56, 56, ["let", "v", ["get", "eater", "x", "y"], ["*", ["-", 1, ["get", "eaten", "x", "y"]], "v", "v"]]]]
+  ],
+  "turn": {
+    "eaten": ["grid", "x", "y", 56, 56, ["let", "e", ["get", "eaten", "x", "y"], ["+", "e", ["*", 0.48, ["-", ["get", "eatenNear", "x", "y"], "e"]], ["get", "meets", "x", "y"], ["*", -1, "feed", "e"]]]],
+    "eater": ["grid", "x", "y", 56, 56, ["let", "v", ["get", "eater", "x", "y"], ["+", "v", ["*", 0.24, ["-", ["get", "eaterNear", "x", "y"], "v"]], ["get", "meets", "x", "y"], ["*", -1, ["+", "feed", "kill"], "v"]]]]
+  },
+  "same": ["round", ["total", "eater"], 6],
+  "room": 6000, "rate": 180,
+  "out": { "total": { "type": "number", "value": ["total", "eater"] } },
+  "view": { "box": [0, 0, 100, 100], "marks": [{ "mark": "field", "field": "eater", "high": 0.32, "fill": "item" }] }
+}

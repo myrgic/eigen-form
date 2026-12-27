@@ -1,5 +1,13 @@
 # The aquarium: the agent-substrate engine's first configuration
 
+> This note describes the first version, 1.0.0, with the numbers measured
+> then. Version 1.1.0 changed four things it speaks of: nitrify takes no
+> more than there is (nitrogen is conserved), the tank's walls let no
+> water through, the page and the twin share one start (`setupState`),
+> and the twin fixture runs more projection passes. The current numbers
+> are in `apps/aquarium/app.json`'s changelog, and the page itself says
+> what it does not model.
+
 Design note, 2026-09-11. `apps/aquarium/` is the first real consumer of
 `apps/aquarium/engine/` (`docs/agent-substrate-engine.md`): a native
 `sdk-page` composing the shared kernel-spec engine into a live tank —
