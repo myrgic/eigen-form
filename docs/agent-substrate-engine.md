@@ -1,5 +1,14 @@
 # The agent-substrate engine
 
+> This note describes the engine as it first stood, before the aquarium
+> used it. Since then `apps/aquarium/` has a page, an `app.json` and a
+> place in the registry; the WebGL2 backend runs reactions; and
+> `twin.html` has an aquarium fixture, which exercises advection and
+> projection. Where this note says otherwise ("Layout", "What the GPU
+> backend does not yet cover", "Promotion path"), go by the code and by
+> `docs/aquarium-design.md`. The grammar, the step order, the random
+> numbers and the twin protocol still hold.
+
 Design note, 2026-09-11. `apps/aquarium/engine/` is the substrate the
 aquarium and every physarum/boids-family app is meant to run on: a
 kernel-spec engine, built exactly to the shape

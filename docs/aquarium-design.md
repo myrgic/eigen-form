@@ -316,7 +316,7 @@ Left as a **stated follow-up, not a claim**: whether `fishThrustGain`
 (the wake-thrust deposit's magnitude) has a variance-ratio operating
 point — a value where the ratio of some measure of school-formation
 variance to individual-fish trajectory variance is extremized, the way
-`docs/...` other Reynolds-number-flavored explorations in this repo
+other Reynolds-number-flavored explorations in this repo
 (`ROADMAP.md`'s vortex/boid-drafting lineage) have looked for elsewhere
 — has NOT been investigated in this delivery. What that measurement
 would need: (1) a declared school-order metric (this app's own
@@ -325,7 +325,7 @@ would need: (1) a declared school-order metric (this app's own
 headings), (2) a sweep of `fishThrustGain` at fixed everything else,
 holding `fishCount` and `fishSchoolGain`/`fishSchoolAlign` constant,
 (3) enough steps per sample for the order parameter to reach a
-statistical steady state (this delivery's own boids twin fixture uses
+statistical steady state (the boids case in `tests/aquarium-engine.js` uses
 800 steps to cross the 0.5 threshold from a random start — a
 comparable order would be needed here), and (4) a repeat count per
 `fishThrustGain` value (multiple seeds) to distinguish a genuine
